@@ -1460,6 +1460,387 @@
     .hidden {
       display: none !important;
     }
+
+    /* ========================================
+       全端排版细节 & 手机端精致适配
+       ======================================== */
+    .envelope-title,
+    .envelope-subtitle,
+    .tree-message-caption,
+    .milk-tea-heading,
+    .prize-text {
+      text-wrap: balance;
+    }
+
+    /* 第三幕底部柔和暗色护底，防止亮光晕与雪花穿过寄语文字 */
+    .tree-fullscreen::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: clamp(190px, 32dvh, 270px);
+      background: linear-gradient(
+        180deg,
+        rgba(6, 13, 24, 0) 0%,
+        rgba(6, 13, 24, 0.34) 44%,
+        rgba(6, 13, 24, 0.72) 100%
+      );
+      pointer-events: none;
+      z-index: 2;
+      opacity: 0;
+      transition: opacity 1s ease;
+    }
+
+    body.tree-is-lit .tree-fullscreen::after {
+      opacity: 1;
+    }
+
+    /* 未点亮树时关闭原生滚动，全方向顺滑旋转圣诞树；点亮后允许纵向下滑 */
+    body:not(.tree-is-lit) #tree-3d-canvas {
+      touch-action: none;
+    }
+
+    .tree-prompt-pill,
+    .tree-message-caption,
+    .scroll-next-btn {
+      touch-action: pan-y;
+    }
+
+    .tree-message-caption,
+    .tree-top-bar {
+      text-shadow: 0 1px 12px rgba(4, 10, 20, 0.86);
+    }
+
+    /* 仅口令值可一键全选，防止手机长按误选说明标签 */
+    .alipay-code-box {
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .alipay-code-value {
+      user-select: all;
+      -webkit-user-select: all;
+    }
+
+    /* 刮刮卡金箔微光提示 */
+    .scratch-box::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      background: linear-gradient(112deg, transparent 34%, rgba(255, 252, 238, 0.34) 50%, transparent 66%);
+      transform: translateX(-110%);
+      animation: scratchGleam 4.2s ease-in-out infinite;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    .scratch-box.revealed::after {
+      opacity: 0;
+      animation: none;
+    }
+
+    @keyframes scratchGleam {
+      0%, 58% { transform: translateX(-110%); }
+      100% { transform: translateX(110%); }
+    }
+
+    /* 触摸热区微扩 */
+    .wax-seal-btn::after {
+      content: "";
+      position: absolute;
+      inset: -14px;
+      border-radius: 50%;
+    }
+
+    .open-hint-caption {
+      pointer-events: auto;
+      cursor: pointer;
+    }
+
+    @media (max-width: 640px) {
+      .back-seaside {
+        top: max(12px, env(safe-area-inset-top));
+        left: max(12px, env(safe-area-inset-left));
+        padding: 6px 11px;
+        font-size: 11.5px;
+      }
+
+      .audio-toggle {
+        top: max(12px, env(safe-area-inset-top));
+        right: max(12px, env(safe-area-inset-right));
+        padding: 6px 11px;
+        font-size: 11.5px;
+      }
+
+      body.tree-is-lit .sky-backdrop-warm {
+        opacity: 0.78;
+      }
+
+      .envelope-screen {
+        padding: max(58px, calc(env(safe-area-inset-top) + 44px)) 16px max(22px, env(safe-area-inset-bottom));
+        overflow-y: auto;
+      }
+
+      .envelope-3d {
+        max-width: 344px;
+      }
+
+      .envelope-front-pocket {
+        padding: 122px 20px 22px;
+      }
+
+      .cover-vignette-wrap {
+        margin-bottom: 10px;
+      }
+
+      .cover-vignette-svg {
+        height: 78px;
+      }
+
+      .envelope-celestial-header {
+        margin-bottom: 9px;
+        font-size: 10.5px;
+        letter-spacing: 0.22em;
+      }
+
+      .envelope-meta-pair {
+        margin-bottom: 11px;
+        padding: 7px 2px;
+      }
+
+      .envelope-title {
+        font-size: 19px;
+        margin-bottom: 8px;
+      }
+
+      .envelope-subtitle {
+        font-size: 13px;
+        line-height: 1.7;
+      }
+
+      .envelope-screen.unsealed .envelope-letter-card {
+        transform: translateY(-86px) scale(0.98);
+      }
+
+      .open-hint-caption {
+        margin-top: 14px;
+        font-size: 12.5px;
+        letter-spacing: 0.1em;
+      }
+
+      /* 第二幕：给顶部浮动胶囊与底部寄语留足呼吸感 */
+      .tree-fullscreen {
+        padding: max(56px, calc(env(safe-area-inset-top) + 44px)) 16px max(22px, env(safe-area-inset-bottom));
+      }
+
+      .tree-top-bar {
+        margin-top: 0;
+        padding-right: 0;
+        font-size: 11.5px;
+        color: rgba(246, 239, 226, 0.78);
+      }
+
+      .tree-bottom-area {
+        gap: 10px;
+        max-width: 368px;
+      }
+
+      .tree-prompt-pill {
+        font-size: 12.5px;
+        padding: 7px 16px;
+      }
+
+      body.tree-is-lit .tree-prompt-pill {
+        font-size: 11px;
+        padding: 4.5px 12px;
+      }
+
+      .tree-message-caption {
+        font-size: 12.5px;
+        line-height: 1.68;
+        padding: 9px 4px 0;
+      }
+
+      .scroll-next-btn {
+        font-size: 13px;
+        padding: 9px 19px;
+      }
+
+      /* 第三幕：顶部安全留白防压标题 + 紧凑高级比例 */
+      .milk-tea-section {
+        padding: max(64px, calc(env(safe-area-inset-top) + 48px)) 14px max(26px, env(safe-area-inset-bottom));
+        justify-content: flex-start;
+      }
+
+      .milk-tea-inner {
+        margin: auto 0;
+      }
+
+      .milk-tea-heading {
+        margin-bottom: 12px;
+        font-size: 16.5px;
+      }
+
+      .voucher-upper {
+        padding: 13px 15px 11px;
+      }
+
+      .voucher-stub {
+        padding: 0 15px 14px;
+      }
+
+      .voucher-foil-kicker {
+        margin-bottom: 8px;
+        font-size: 9px;
+      }
+
+      .receipt-head {
+        padding-bottom: 8px;
+      }
+
+      .receipt-shop {
+        font-size: 14.5px;
+      }
+
+      .receipt-item {
+        padding: 9px 0;
+      }
+
+      .receipt-item-name {
+        font-size: 16px;
+      }
+
+      .voucher-seal-stamp {
+        width: 48px;
+        height: 48px;
+      }
+
+      .voucher-seal-stamp svg {
+        width: 48px;
+        height: 48px;
+      }
+
+      .drink-gallery-section {
+        padding: 9px 0 4px;
+      }
+
+      .drink-gallery {
+        gap: 7px;
+        margin-bottom: 8px;
+      }
+
+      .drink-card {
+        padding: 8px 4px 7px;
+        gap: 4px;
+      }
+
+      .drink-card svg {
+        width: 42px;
+        height: 44px;
+      }
+
+      .drink-card-label {
+        font-size: 10.5px;
+      }
+
+      .drink-tags {
+        gap: 6px;
+      }
+
+      .drink-tag {
+        padding: 4.5px 6px;
+        font-size: 11px;
+      }
+
+      .stub-inner-pad {
+        padding-top: 10px;
+      }
+
+      .scratch-box {
+        min-height: 126px;
+        padding: 14px 12px;
+      }
+
+      .prize-amount {
+        font-size: 35px;
+      }
+
+      .copy-area {
+        margin-top: 11px;
+      }
+
+      .alipay-code-box {
+        padding: 9px 10px;
+        margin-bottom: 8px;
+      }
+
+      .alipay-code-value {
+        font-size: 15.5px;
+      }
+
+      .primary-btn {
+        padding: 12px 16px;
+        font-size: 14px;
+      }
+
+      .receipt-barcode {
+        margin-top: 10px;
+        padding-top: 8px;
+      }
+
+      .parcel-footer {
+        margin-top: 12px;
+        font-size: 12.5px;
+      }
+    }
+
+    @media (max-width: 640px) and (max-height: 710px) {
+      .envelope-front-pocket {
+        padding: 116px 18px 18px;
+      }
+
+      .cover-vignette-wrap {
+        margin-bottom: 7px;
+      }
+
+      .cover-vignette-svg {
+        height: 66px;
+      }
+
+      .envelope-title {
+        font-size: 18px;
+        margin-bottom: 6px;
+      }
+
+      .envelope-subtitle {
+        font-size: 12.5px;
+        line-height: 1.6;
+      }
+
+      .envelope-screen.unsealed .envelope-letter-card {
+        transform: translateY(-68px) scale(0.96);
+      }
+
+      .tree-fullscreen {
+        padding-bottom: max(16px, env(safe-area-inset-bottom));
+      }
+
+      .tree-bottom-area {
+        gap: 8px;
+      }
+
+      .tree-message-caption {
+        font-size: 12.5px;
+        line-height: 1.62;
+      }
+
+      .scroll-next-btn {
+        font-size: 12.5px;
+        padding: 8px 17px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -2278,7 +2659,10 @@
         pine: makeGlowSprite(64, "218, 255, 236", "82, 212, 158", "26, 134, 98"),
         coral: makeGlowSprite(64, "255, 236, 230", "248, 138, 114", "210, 74, 58"),
         moon: makeGlowSprite(64, "242, 250, 255", "174, 210, 248", "92, 144, 210"),
-        bokehWarm: makeGlowSprite(96, "255, 224, 134", "255, 194, 78", "255, 162, 46")
+        bokehWarm: makeGlowSprite(96, "255, 224, 134", "255, 194, 78", "255, 162, 46"),
+        moonHalo: makeGlowSprite(96, "255, 224, 148", "255, 196, 102", "255, 178, 72"),
+        snowWarm: makeGlowSprite(32, "255, 232, 178", "255, 226, 162", "255, 220, 146"),
+        snowCool: makeGlowSprite(32, "255, 248, 236", "255, 244, 224", "255, 240, 206")
       };
 
       // ========================================
@@ -2394,8 +2778,8 @@
               { ax: 0.86, ay: 0.095, bx: 1.02, by: 0.075, sag: 0.145, bulbs: 8, drops: [2, 5] }
             ]
           : [
-              { ax: -0.02, ay: 0.01, bx: 0.28, by: 0.0, sag: 0.055, bulbs: 6, drops: [2] },
-              { ax: 0.72, ay: 0.07, bx: 1.02, by: 0.09, sag: 0.055, bulbs: 6, drops: [2] }
+              { ax: -0.02, ay: -0.005, bx: 0.24, by: -0.005, sag: 0.024, bulbs: 5, drops: [2] },
+              { ax: 0.72, ay: 0.07, bx: 1.02, by: 0.09, sag: 0.052, bulbs: 6, drops: [2] }
             ];
 
         return specs.map((sp, sIdx) => {
@@ -2690,16 +3074,12 @@
         litWarmthSmooth += (targetWarmth - litWarmthSmooth) * 0.032;
         const sceneWarmth = 0.18 + litWarmthSmooth * 0.82;
 
-        const mx = Math.max(46, w >= 700 ? w * 0.25 : w * 0.14);
-        const my = Math.max(54, h * 0.15);
-        const moonGlow = skyCtx.createRadialGradient(mx, my, 2, mx, my, 54);
-        moonGlow.addColorStop(0, "rgba(255, 224, 148, 0.26)");
-        moonGlow.addColorStop(0.5, "rgba(255, 192, 92, 0.09)");
-        moonGlow.addColorStop(1, "rgba(255, 192, 92, 0)");
-        skyCtx.fillStyle = moonGlow;
-        skyCtx.beginPath();
-        skyCtx.arc(mx, my, 54, 0, Math.PI * 2);
-        skyCtx.fill();
+        const mx = Math.max(44, w >= 700 ? w * 0.25 : w * 0.14);
+        const my = Math.max(w >= 700 ? 54 : 112, h * (w >= 700 ? 0.15 : 0.165));
+        skyCtx.save();
+        skyCtx.globalAlpha = 0.34;
+        skyCtx.drawImage(SPRITES.moonHalo, mx - 54, my - 54, 108, 108);
+        skyCtx.restore();
 
         skyCtx.save();
         skyCtx.translate(mx, my);
@@ -2911,13 +3291,11 @@
                 ? "255, 232, 182"
                 : "255, 248, 236";
           if (f.depth === 2) {
-            const g = skyCtx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r * 1.7);
-            g.addColorStop(0, `rgba(${snowColor}, ${f.alpha})`);
-            g.addColorStop(1, `rgba(${snowColor}, 0)`);
-            skyCtx.fillStyle = g;
-            skyCtx.beginPath();
-            skyCtx.arc(f.x, f.y, f.r * 1.7, 0, Math.PI * 2);
-            skyCtx.fill();
+            const sr = f.r * 1.75;
+            skyCtx.save();
+            skyCtx.globalAlpha = f.alpha;
+            skyCtx.drawImage(f.warmTint ? SPRITES.snowWarm : SPRITES.snowCool, f.x - sr, f.y - sr, sr * 2, sr * 2);
+            skyCtx.restore();
           } else {
             skyCtx.beginPath();
             skyCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
@@ -3052,8 +3430,11 @@
         });
 
         if (!envelopeOpened) {
-          const orbitCx = coverW * 0.5;
-          const orbitCy = 36 + 75 + 37;
+          const sealBtn = $("wax-seal-btn");
+          const fxRect = coverFxCanvas.getBoundingClientRect();
+          const sealRect = sealBtn.getBoundingClientRect();
+          const orbitCx = sealRect.width ? sealRect.left - fxRect.left + sealRect.width * 0.5 : coverW * 0.5;
+          const orbitCy = sealRect.height ? sealRect.top - fxRect.top + sealRect.height * 0.5 : 36 + 75 + 37;
           const ang = now * 0.0012;
           for (let k = 0; k < 2; k++) {
             const a = ang + k * Math.PI;
@@ -3089,7 +3470,34 @@
         if (coverFxActive) initCoverFx();
       });
 
+      function pushCoverTrail(clientX, clientY, count = 1) {
+        const rect = coverFxCanvas.getBoundingClientRect();
+        const cx = clientX - rect.left;
+        const cy = clientY - rect.top;
+        if (cx < 0 || cx > rect.width || cy < 0 || cy > rect.height) return;
+        for (let i = 0; i < count; i++) {
+          coverTrail.push({
+            x: cx + (Math.random() - 0.5) * 14,
+            y: cy + (Math.random() - 0.5) * 14,
+            vx: (Math.random() - 0.5) * 0.75,
+            vy: -0.25 - Math.random() * 0.55,
+            size: 5 + Math.random() * 5.5,
+            life: 1,
+            sprite: Math.random() > 0.35 ? SPRITES.gold : SPRITES.amber
+          });
+        }
+      }
+
       let lastTrailTime = 0;
+      envelopeScreen.addEventListener("pointerdown", (e) => {
+        if (envelopeOpened || e.pointerType !== "touch") return;
+        const nx = (e.clientX / window.innerWidth - 0.5) * 2;
+        const ny = (e.clientY / window.innerHeight - 0.5) * 2;
+        sheenTargetX = 50 + nx * 24;
+        sheenTargetY = 40 + ny * 22;
+        pushCoverTrail(e.clientX, e.clientY, 5);
+      }, { passive: true });
+
       envelopeScreen.addEventListener("pointermove", (e) => {
         if (envelopeOpened || e.pointerType === "touch") return;
         const nx = (e.clientX / window.innerWidth - 0.5) * 2;
@@ -3100,20 +3508,7 @@
         const now = performance.now();
         if (now - lastTrailTime > 28) {
           lastTrailTime = now;
-          const rect = coverFxCanvas.getBoundingClientRect();
-          const cx = e.clientX - rect.left;
-          const cy = e.clientY - rect.top;
-          if (cx >= 0 && cx <= rect.width && cy >= 0 && cy <= rect.height) {
-            coverTrail.push({
-              x: cx + (Math.random() - 0.5) * 8,
-              y: cy + (Math.random() - 0.5) * 8,
-              vx: (Math.random() - 0.5) * 0.55,
-              vy: -0.25 - Math.random() * 0.45,
-              size: 5 + Math.random() * 5.5,
-              life: 1,
-              sprite: Math.random() > 0.35 ? SPRITES.gold : SPRITES.amber
-            });
-          }
+          pushCoverTrail(e.clientX, e.clientY, 1);
         }
       });
 
@@ -3184,6 +3579,9 @@
       }
 
       $("wax-seal-btn").addEventListener("click", unsealAndEnter);
+      $("open-btn").addEventListener("click", () => {
+        if (!activeCfg.passcode) unsealAndEnter();
+      });
       $("passcode-input").addEventListener("keydown", (e) => {
         if (e.key === "Enter") unsealAndEnter();
       });
@@ -3197,6 +3595,7 @@
       let viewW = 0;
       let viewH = 0;
       let treeEngineRunning = false;
+      let treeInView = true;
       let starBurstRings = [];
 
       let rotY = 0;
@@ -3322,7 +3721,7 @@
           });
         }
 
-        const sphereCount = 48;
+        const sphereCount = 60;
         const goldenAngle = Math.PI * (3 - Math.sqrt(5));
         for (let i = 0; i < sphereCount; i++) {
           const y = 1 - (i / (sphereCount - 1)) * 2;
@@ -3334,8 +3733,8 @@
             lz: Math.sin(theta) * rSlice * radius,
             sprite: i % 5 === 0 ? "white" : bodySprite,
             unlitSprite: "moon",
-            size: i % 4 === 0 ? 4.4 : 3.2,
-            baseAlpha: 0.64,
+            size: i % 4 === 0 ? 4.0 : 2.9,
+            baseAlpha: 0.68,
             phase: theta,
             speed: 0.04
           });
@@ -3347,8 +3746,8 @@
           lz: 0,
           sprite: "amber",
           unlitSprite: "moon",
-          size: radius * 180,
-          baseAlpha: 0.62,
+          size: radius * 105,
+          baseAlpha: 0.48,
           phase: Math.random() * Math.PI * 2,
           speed: 0.03
         });
@@ -3363,10 +3762,10 @@
           wingSide: -1,
           wingFrac: 0.22,
           mobileShow: true,
-          axMobile: -0.43,
-          scaleMobile: 0.72,
-          ay: 0.60,
-          az: 0.14,
+          axMobile: -0.54,
+          scaleMobile: 0.78,
+          ay: 0.56,
+          az: 0.22,
           yaw: -0.34,
           spinSpeed: 0,
           litThreshold: 0.25,
@@ -3397,10 +3796,10 @@
           wingSide: 1,
           wingFrac: 0.24,
           mobileShow: true,
-          axMobile: 0.44,
-          scaleMobile: 0.72,
-          ay: 0.59,
-          az: 0.16,
+          axMobile: 0.55,
+          scaleMobile: 0.78,
+          ay: 0.55,
+          az: 0.22,
           yaw: 0.36,
           spinSpeed: 0,
           litThreshold: 0.28,
@@ -3432,9 +3831,9 @@
           wingSide: -1,
           wingFrac: 0.42,
           mobileShow: true,
-          axMobile: -0.41,
-          scaleMobile: 0.74,
-          ay: -0.32,
+          axMobile: -0.52,
+          scaleMobile: 0.76,
+          ay: -0.22,
           az: 0.08,
           yaw: 0,
           spinSpeed: 0.00045,
@@ -3464,9 +3863,9 @@
           wingSide: 1,
           wingFrac: 0.44,
           mobileShow: true,
-          axMobile: 0.42,
-          scaleMobile: 0.74,
-          ay: -0.28,
+          axMobile: 0.53,
+          scaleMobile: 0.76,
+          ay: -0.20,
           az: -0.06,
           yaw: 0.8,
           spinSpeed: -0.00042,
@@ -3667,7 +4066,8 @@
       function drawApexStar(sx, sy, persp, glowProgress, now) {
         if (glowProgress <= 0.02) return;
         const pulse = 0.88 + Math.sin(now * 0.0045) * 0.14;
-        const baseSize = 38 * persp * glowProgress * pulse;
+        const apexScale = viewW < 640 ? 0.78 : 1;
+        const baseSize = 38 * apexScale * persp * glowProgress * pulse;
 
         treeCtx.save();
         treeCtx.globalCompositeOperation = "lighter";
@@ -3722,16 +4122,29 @@
       }
 
       function renderTree3D(now) {
-        if (!treeEngineRunning) return;
+        if (!treeEngineRunning || !treeInView) {
+          treeEngineRunning = false;
+          return;
+        }
         treeCtx.clearRect(0, 0, viewW, viewH);
 
         rotY += rotVel;
         rotVel = rotVel * 0.95 + 0.0046 * 0.05;
         pitch += (targetPitch - pitch) * 0.08;
 
-        const scaleFactor = Math.min(viewW * 0.84, viewH * 0.50);
+        const isCompact = viewW < 640;
+        const shortStage = viewH < 720;
+        const scaleFactor = isCompact
+          ? Math.min(viewW * 0.72, viewH * (shortStage ? 0.365 : 0.415))
+          : Math.min(viewW * 0.84, viewH * 0.50);
         const centerX = viewW * 0.5;
-        const centerY = viewH * 0.43;
+        const centerY = isCompact
+          ? viewH * (shortStage ? 0.385 : 0.405)
+          : viewH * 0.43;
+        const densityScale = isCompact
+          ? Math.max(0.58, Math.min(0.76, scaleFactor / 390))
+          : Math.min(1.04, Math.max(0.8, scaleFactor / 430));
+        const alphaExpose = isCompact ? 0.72 : 1;
         const cosY = Math.cos(rotY);
         const sinY = Math.sin(rotY);
         const cosP = Math.cos(pitch);
@@ -3812,15 +4225,17 @@
               : 0.74 + Math.sin(p.phase) * 0.26;
 
           const litGain = p.kind === "ground" ? 0.5 + 0.5 * litFactor : 0.44 + 0.68 * litFactor;
-          const alpha = litGain * p.baseAlpha * twinkle * Math.min(1.1, proj.persp * 0.98);
+          const kindExpose = p.kind === "ornament" ? 0.92 : alphaExpose;
+          const alpha = litGain * p.baseAlpha * twinkle * Math.min(1.1, proj.persp * 0.98) * kindExpose;
 
           const sprite =
             litFactor < 0.25 && p.kind !== "ground"
               ? SPRITES[p.unlitSprite || "moon"]
               : SPRITES[p.sprite];
 
+          const pointScale = p.kind === "ornament" ? Math.max(0.76, densityScale) : densityScale;
           const drawSize =
-            p.size * proj.persp * (0.8 + 0.42 * litFactor) * (p.kind === "ornament" ? twinkle : 1);
+            p.size * proj.persp * pointScale * (0.8 + 0.42 * litFactor) * (p.kind === "ornament" ? twinkle : 1);
 
           let finalX = proj.sx;
           let finalY = proj.sy;
@@ -3893,7 +4308,7 @@
             let finalX = proj.sx;
             let finalY = proj.sy;
             let finalAlpha = litGain * pt.baseAlpha * twinkle * Math.min(1.08, proj.persp * 0.96);
-            let finalSize = pt.size * propScale * proj.persp * (0.82 + 0.34 * litFactor);
+            let finalSize = pt.size * propScale * Math.max(0.78, densityScale) * proj.persp * (0.82 + 0.34 * litFactor);
 
             if (hoverActive) {
               const hdx = finalX - hoverX;
@@ -3926,8 +4341,8 @@
         const auraProgress = ignitionStarted ? Math.min(1, ignitionWave / 0.95) : 0;
         if (auraProgress > 0.02) {
           const pulse = 0.92 + Math.sin(now * 0.0024) * 0.08;
-          const auraR = scaleFactor * 0.9 * auraProgress * pulse;
-          treeCtx.globalAlpha = 0.11 * auraProgress;
+          const auraR = scaleFactor * (isCompact ? 0.78 : 0.9) * auraProgress * pulse;
+          treeCtx.globalAlpha = (isCompact ? 0.055 : 0.11) * auraProgress;
           treeCtx.drawImage(
             SPRITES.bokehWarm,
             centerX - auraR,
@@ -3935,7 +4350,7 @@
             auraR * 2,
             auraR * 1.9
           );
-          treeCtx.globalAlpha = 0.13 * auraProgress;
+          treeCtx.globalAlpha = (isCompact ? 0.075 : 0.13) * auraProgress;
           treeCtx.drawImage(
             SPRITES.amber,
             centerX - auraR * 1.2,
@@ -4106,20 +4521,28 @@
 
       treeCanvas.addEventListener("pointermove", (e) => {
         const rect = treeCanvas.getBoundingClientRect();
-        hoverX = e.clientX - rect.left;
-        hoverY = e.clientY - rect.top;
+        const lx = e.clientX - rect.left;
+        const ly = e.clientY - rect.top;
+        hoverX = lx;
+        hoverY = ly;
         hoverActive = true;
 
         if (!dragActive) return;
         const dx = e.clientX - lastDragX;
         const dy = e.clientY - lastDragY;
+        const isTouch = e.pointerType === "touch";
         totalMove += Math.abs(dx) + Math.abs(dy);
 
         if (Math.abs(dx) > 0.5) {
-          rotVel = dx * 0.0065;
-          rotY += dx * 0.005;
+          rotVel = dx * (isTouch ? 0.012 : 0.0065);
+          rotY += dx * (isTouch ? 0.011 : 0.005);
+          if (isTouch && Math.abs(dx) > 1.5 && Math.random() < 0.35) {
+            spawnTapBurst(lx, ly, 1, 0.45);
+          }
         }
-        targetPitch = Math.max(-0.08, Math.min(0.32, targetPitch + dy * 0.0012));
+        if (!isTouch) {
+          targetPitch = Math.max(-0.08, Math.min(0.32, targetPitch + dy * 0.0012));
+        }
         lastDragX = e.clientX;
         lastDragY = e.clientY;
       });
@@ -4150,6 +4573,15 @@
           const ratio = Math.min(1, Math.max(0, window.scrollY / Math.max(1, window.innerHeight * 0.75)));
           treeCanvas.style.opacity = String(1 - ratio * 0.55);
           treeCanvas.style.transform = `translateY(${(-ratio * 28).toFixed(1)}px) scale(${(1 - ratio * 0.05).toFixed(4)})`;
+
+          const nowInView = window.scrollY < Math.max(220, window.innerHeight * 0.9);
+          if (nowInView !== treeInView) {
+            treeInView = nowInView;
+            if (treeInView && !treeEngineRunning && $("experience-main").classList.contains("visible")) {
+              treeEngineRunning = true;
+              requestAnimationFrame(renderTree3D);
+            }
+          }
         },
         { passive: true }
       );
@@ -4364,12 +4796,14 @@
           };
         }
 
-        function eraseAt(pos) {
+        function eraseAt(pos, isTouchStroke = false) {
+          const wideBrush = isTouchStroke || window.innerWidth < 640;
+          const diameter = wideBrush ? 48 : 36;
           ctx.save();
           ctx.globalCompositeOperation = "destination-out";
           ctx.lineCap = "round";
           ctx.lineJoin = "round";
-          ctx.lineWidth = 36;
+          ctx.lineWidth = diameter;
 
           if (lastPoint) {
             ctx.beginPath();
@@ -4378,7 +4812,7 @@
             ctx.stroke();
           }
           ctx.beginPath();
-          ctx.arc(pos.x, pos.y, 18, 0, Math.PI * 2);
+          ctx.arc(pos.x, pos.y, diameter * 0.5, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
           lastPoint = pos;
@@ -4393,14 +4827,23 @@
             totalSamples++;
             if (imgData[i] < 128) cleared++;
           }
-          if (totalSamples > 0 && cleared / totalSamples > 0.35) {
+          if (totalSamples > 0 && cleared / totalSamples > 0.28) {
             scratchRevealed = true;
             scratchCanvas.classList.add("cleared");
             scratchBox.classList.add("revealed");
-            $("copy-area").classList.add("visible");
+            const copyArea = $("copy-area");
+            copyArea.classList.add("visible");
             emitSparkles(w * 0.5, h * 0.5, 22);
             playChime(783.99, 0.35, 0.055);
             setTimeout(() => playChime(1046.5, 0.55, 0.055), 120);
+            if (window.innerWidth < 640) {
+              setTimeout(() => {
+                const rect = copyArea.getBoundingClientRect();
+                if (rect.bottom > window.innerHeight - 12) {
+                  copyArea.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                }
+              }, 260);
+            }
           }
         }
 
@@ -4412,17 +4855,17 @@
           scratchCanvas.setPointerCapture(e.pointerId);
           lastPoint = null;
           const pos = getPos(e.clientX, e.clientY);
-          eraseAt(pos);
+          eraseAt(pos, e.pointerType === "touch");
           emitSparkles(pos.x, pos.y, 4);
         });
 
         scratchCanvas.addEventListener("pointermove", (e) => {
           if (!isDrawing) return;
           const pos = getPos(e.clientX, e.clientY);
-          eraseAt(pos);
+          eraseAt(pos, e.pointerType === "touch");
           moveCount++;
           if (moveCount % 4 === 0) emitSparkles(pos.x, pos.y, 2);
-          if (moveCount % 14 === 0) checkRevealProgress();
+          if (moveCount % 12 === 0) checkRevealProgress();
         });
 
         const endScratch = () => {

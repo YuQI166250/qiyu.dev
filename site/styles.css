@@ -1616,8 +1616,13 @@ body::before {
 
 .gift-kicker { font-size: 11px; letter-spacing: .2em; color: #b24b39; font-weight: 600; margin-bottom: 6px; }
 :root[data-time="night"] .gift-kicker { color: #f6c466; }
-.gift-title { font-family: var(--serif); font-size: 21px; font-weight: 700; letter-spacing: .04em; color: var(--ink); margin-bottom: 6px; }
-.gift-desc { font-size: 13.5px; line-height: 1.7; color: var(--muted); margin-bottom: 18px; }
+.gift-title { font-family: var(--serif); font-size: 21px; font-weight: 700; letter-spacing: .04em; color: var(--ink); margin-bottom: 6px; text-wrap: balance; }
+.gift-desc { font-size: 13.5px; line-height: 1.7; color: var(--muted); margin-bottom: 18px; text-wrap: balance; }
+@media (max-width: 480px) {
+  .gift-card { padding: 26px 20px 22px; border-radius: 22px; }
+  .gift-box-art { width: 100px; height: 100px; }
+  .gift-title { font-size: 19.5px; }
+}
 .gift-cta {
   display: inline-flex; align-items: center; gap: 6px; padding: 10px 24px; border-radius: 999px;
   background: linear-gradient(135deg, #c95843, #a83c2c); color: #fffaf2;

@@ -98,7 +98,7 @@
           </span>
           <span class="gift-kicker">✦ 叮咚 · 隐藏惊喜 ✦</span>
           <strong class="gift-title" id="gift-surprise-title">发现一份圣诞小包裹</strong>
-          <span class="gift-desc">从海边悄悄漂来的节日礼物，点一下小盒子拆开看看</span>
+          <span class="gift-desc">从海边悄悄漂来的节日礼物，<br>点一下小盒子拆开看看</span>
           <span class="gift-cta">打开礼物 <span aria-hidden="true">→</span></span>
         </a>
       </div>`;
@@ -163,6 +163,7 @@
       else if (e.key === 'Enter' && !e.isComposing && isGiftQuery(input.value)) {
         e.preventDefault();
         panel.hidden = true;
+        input.blur();
         showGiftBox();
       }
     });
@@ -170,6 +171,7 @@
       e.preventDefault();
       if (isGiftQuery(input.value)) {
         panel.hidden = true;
+        input.blur();
         showGiftBox();
         return;
       }
