@@ -1567,3 +1567,84 @@ body::before {
 @media (hover: hover) {
   :is(.past-hero, :has(.intro.hero.is-compact)) .sound-dock:not(.is-stashed) { padding: 10px 12px 10px 0; margin: -10px -12px -10px 0; }
 }
+
+/* ================= 搜索彩蛋：跳出的圣诞小礼物盒 ================= */
+.search-results a.search-gift { background: linear-gradient(90deg, rgb(253 240 194 / .55), rgb(252 220 206 / .32)); }
+.search-results a.search-gift:hover, .search-results a.search-gift.is-active { background: linear-gradient(90deg, rgb(253 232 172 / .8), rgb(250 206 188 / .5)); }
+:root[data-time="night"] .search-results a.search-gift { background: rgb(246 196 102 / .14); }
+:root[data-time="night"] .search-results a.search-gift:hover, :root[data-time="night"] .search-results a.search-gift.is-active { background: rgb(246 196 102 / .24); }
+
+.gift-surprise {
+  width: min(350px, calc(100vw - 36px)); max-width: none; max-height: calc(100dvh - 36px);
+  margin: auto; padding: 0; border: 0; background: none; overflow: visible; color: var(--ink);
+}
+.gift-surprise::backdrop { background: rgb(250 245 230 / .56); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+:root[data-time="dusk"] .gift-surprise::backdrop { background: rgb(252 238 226 / .56); }
+:root[data-time="night"] .gift-surprise::backdrop { background: rgb(8 14 32 / .64); }
+
+.gift-card {
+  position: relative; border-radius: 24px; padding: 30px 26px 26px; outline: none;
+  background: radial-gradient(circle at 50% 0%, rgb(255 247 224 / .95), #fffdf8 65%);
+  border: 1px solid rgb(212 174 106 / .45);
+  box-shadow: 0 24px 56px rgb(29 60 90 / .2), inset 0 1px 0 rgb(255 255 255 / .95);
+}
+:root[data-time="dusk"] .gift-card { background: radial-gradient(circle at 50% 0%, rgb(255 236 216 / .96), #fffaf4 65%); }
+:root[data-time="night"] .gift-card {
+  background: radial-gradient(circle at 50% 0%, rgb(38 54 102 / .96), #182342 70%);
+  border-color: rgb(246 196 102 / .28);
+  box-shadow: 0 26px 64px rgb(2 6 18 / .6), 0 0 42px rgb(246 196 102 / .14);
+}
+.gift-close {
+  position: absolute; right: 10px; top: 10px; display: grid; place-items: center;
+  width: 38px; height: 38px; margin: 0; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--muted); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: background-color .25s, color .25s;
+}
+.gift-close:hover { background: rgb(214 236 247 / .55); color: var(--ink); }
+:root[data-time="night"] .gift-close:hover { background: rgb(140 170 255 / .16); }
+.gift-close svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+
+.gift-trigger {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  text-decoration: none; color: inherit; cursor: pointer; border-radius: 16px;
+}
+.gift-box-art { display: block; width: 112px; height: 112px; margin-bottom: 4px; animation: gift-bob 3.2s ease-in-out infinite; }
+.gift-box-art svg { width: 100%; height: 100%; overflow: visible; }
+.gift-lid { transform-origin: 60px 54px; transition: transform .38s cubic-bezier(.22, 1.35, .36, 1); }
+.gift-stars { animation: gift-twinkle 2.4s ease-in-out infinite alternate; }
+.gift-trigger:hover .gift-lid, .gift-trigger:focus-visible .gift-lid { transform: translateY(-6px) rotate(-5deg); }
+
+.gift-kicker { font-size: 11px; letter-spacing: .2em; color: #b24b39; font-weight: 600; margin-bottom: 6px; }
+:root[data-time="night"] .gift-kicker { color: #f6c466; }
+.gift-title { font-family: var(--serif); font-size: 21px; font-weight: 700; letter-spacing: .04em; color: var(--ink); margin-bottom: 6px; }
+.gift-desc { font-size: 13.5px; line-height: 1.7; color: var(--muted); margin-bottom: 18px; }
+.gift-cta {
+  display: inline-flex; align-items: center; gap: 6px; padding: 10px 24px; border-radius: 999px;
+  background: linear-gradient(135deg, #c95843, #a83c2c); color: #fffaf2;
+  font-size: 14px; font-weight: 600; letter-spacing: .06em;
+  box-shadow: 0 8px 20px rgb(168 60 44 / .28); transition: transform .2s ease, box-shadow .2s ease;
+}
+.gift-cta span { transition: transform .2s ease; }
+.gift-trigger:hover .gift-cta { transform: translateY(-1px); box-shadow: 0 12px 26px rgb(168 60 44 / .36); }
+.gift-trigger:hover .gift-cta span { transform: translateX(3px); }
+
+.gift-surprise[open] .gift-card { animation: gift-pop .56s cubic-bezier(.22, 1.35, .36, 1) both; }
+.gift-surprise[open]::backdrop { animation: letter-fade .32s ease both; }
+.gift-surprise.is-closing .gift-card { animation: gift-hide .24s ease-in both; }
+.gift-surprise.is-closing::backdrop { animation: letter-fade .24s ease reverse both; }
+
+@keyframes gift-pop {
+  from { opacity: 0; transform: translateY(28px) scale(.82); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes gift-hide {
+  to { opacity: 0; transform: translateY(14px) scale(.92); }
+}
+@keyframes gift-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes gift-twinkle {
+  from { opacity: .6; }
+  to { opacity: 1; }
+}

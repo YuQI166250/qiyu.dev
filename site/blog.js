@@ -43,6 +43,84 @@
       .map(({ post }) => ({ post, words }));
   }
 
+  // ---------- 搜索彩蛋：输入「圣诞快乐」跳出小礼物盒 ----------
+  const GIFT_URL = '/gifts/christmas/';
+  const isGiftQuery = (q) => q.trim().replace(/[！!。.,，、?\s]/g, '') === '圣诞快乐';
+  let giftDialog = null;
+  function showGiftBox() {
+    if (!giftDialog) {
+      if (typeof HTMLDialogElement !== 'function') { location.href = GIFT_URL; return; }
+      giftDialog = document.createElement('dialog');
+      giftDialog.className = 'gift-surprise';
+      giftDialog.setAttribute('aria-labelledby', 'gift-surprise-title');
+      giftDialog.innerHTML = `<div class="gift-card" tabindex="-1">
+        <button class="gift-close" type="button" aria-label="收起小礼物">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg>
+        </button>
+        <a class="gift-trigger" href="${GIFT_URL}">
+          <span class="gift-box-art" aria-hidden="true">
+            <svg viewBox="0 0 120 120">
+              <defs>
+                <radialGradient id="gift-aura" cx="50%" cy="54%" r="48%">
+                  <stop offset="0%" stop-color="#f6c466" stop-opacity=".42"/>
+                  <stop offset="100%" stop-color="#f6c466" stop-opacity="0"/>
+                </radialGradient>
+                <linearGradient id="gift-box-fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#fffaf0"/>
+                  <stop offset="100%" stop-color="#f2dec0"/>
+                </linearGradient>
+                <linearGradient id="gift-ribbon" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#cf5d47"/>
+                  <stop offset="100%" stop-color="#a13929"/>
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="64" r="52" fill="url(#gift-aura)"/>
+              <ellipse cx="60" cy="100" rx="31" ry="5.5" fill="rgb(29 75 107 / .14)"/>
+              <g class="gift-stars">
+                <path d="M22 36l1.8 4.4L28 42l-4.2 1.6L22 48l-1.8-4.4L16 42l4.2-1.6Z" fill="#f3c63f"/>
+                <path d="M98 30l1.4 3.4 3.4 1.4-3.4 1.4L98 39.6l-1.4-3.4-3.4-1.4 3.4-1.4Z" fill="#f3c63f"/>
+                <circle cx="96" cy="76" r="2.2" fill="#f6c466"/>
+                <circle cx="24" cy="78" r="1.8" fill="#e48a6c"/>
+              </g>
+              <g class="gift-body">
+                <rect x="28" y="54" width="64" height="44" rx="8" fill="url(#gift-box-fill)" stroke="#d9bc92" stroke-width="1.5"/>
+                <rect x="54" y="54" width="12" height="44" fill="url(#gift-ribbon)"/>
+                <path d="M28 60h64" stroke="rgb(161 57 41 / .12)" stroke-width="4"/>
+              </g>
+              <g class="gift-lid">
+                <rect x="23" y="40" width="74" height="16" rx="6" fill="#fffdf8" stroke="#d9bc92" stroke-width="1.5"/>
+                <rect x="54" y="40" width="12" height="16" fill="url(#gift-ribbon)"/>
+                <path d="M60 40c-9-15-24-12-22-2 1.6 7.5 14 6 22 2Z" fill="url(#gift-ribbon)"/>
+                <path d="M60 40c9-15 24-12 22-2-1.6 7.5-14 6-22 2Z" fill="url(#gift-ribbon)"/>
+                <circle cx="60" cy="40" r="4.5" fill="#e06c55"/>
+              </g>
+            </svg>
+          </span>
+          <span class="gift-kicker">✦ 叮咚 · 隐藏惊喜 ✦</span>
+          <strong class="gift-title" id="gift-surprise-title">发现一份圣诞小包裹</strong>
+          <span class="gift-desc">从海边悄悄漂来的节日礼物，点一下小盒子拆开看看</span>
+          <span class="gift-cta">打开礼物 <span aria-hidden="true">→</span></span>
+        </a>
+      </div>`;
+      document.body.appendChild(giftDialog);
+      let closing = 0;
+      const close = () => {
+        if (!giftDialog.open || closing) return;
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) { giftDialog.close(); return; }
+        giftDialog.classList.add('is-closing');
+        closing = setTimeout(() => { closing = 0; giftDialog.close(); }, 240);
+      };
+      giftDialog.querySelector('.gift-close').addEventListener('click', close);
+      giftDialog.addEventListener('click', (e) => { if (e.target === giftDialog) close(); });
+      giftDialog.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+      giftDialog.addEventListener('close', () => { clearTimeout(closing); closing = 0; giftDialog.classList.remove('is-closing'); });
+    }
+    if (giftDialog.open) return;
+    giftDialog.classList.remove('is-closing');
+    giftDialog.showModal();
+    giftDialog.querySelector('.gift-card').focus({ preventScroll: true });
+  }
+
   function bindSearch(form) {
     const input = form.querySelector('input');
     const panel = form.querySelector('.search-results');
@@ -52,7 +130,7 @@
     function render() {
       const query = input.value.trim();
       active = -1;
-      if (!query) { panel.hidden = true; panel.innerHTML = ''; return; }
+      if (!query || isGiftQuery(query)) { panel.hidden = true; panel.innerHTML = ''; return; }
       if (!index) { panel.hidden = false; panel.innerHTML = '<p>正在翻找……</p>'; return; }
       const results = search(query);
       panel.hidden = false;
@@ -70,15 +148,31 @@
       links[active].scrollIntoView({ block: 'nearest' });
     }
 
-    input.addEventListener('focus', () => { load().then(() => { if (input.value.trim()) render(); }); });
-    input.addEventListener('input', () => { if (index) render(); else { render(); load().then(render); } });
+    input.addEventListener('focus', () => {
+      if (isGiftQuery(input.value)) { panel.hidden = true; return; }
+      load().then(() => { if (input.value.trim()) render(); });
+    });
+    input.addEventListener('input', () => {
+      if (isGiftQuery(input.value)) { render(); return; }
+      if (index) render(); else { render(); load().then(render); }
+    });
     input.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
       else if (e.key === 'Escape') { panel.hidden = true; }
+      else if (e.key === 'Enter' && !e.isComposing && isGiftQuery(input.value)) {
+        e.preventDefault();
+        panel.hidden = true;
+        showGiftBox();
+      }
     });
     form.addEventListener('submit', (e) => {
       e.preventDefault();
+      if (isGiftQuery(input.value)) {
+        panel.hidden = true;
+        showGiftBox();
+        return;
+      }
       const target = panel.querySelector('a.is-active') || panel.querySelector('a');
       if (target) location.href = target.href;
     });
