@@ -44,8 +44,10 @@
   }
 
   // ---------- 搜索彩蛋：输入「圣诞快乐」跳出小礼物盒 ----------
+  // 节日过后自动收起（和 gifts/christmas/config.js 的 closeAfter 保持一致）
   const GIFT_URL = '/gifts/christmas/';
-  const isGiftQuery = (q) => q.trim().replace(/[！!。.,，、?\s]/g, '') === '圣诞快乐';
+  const GIFT_UNTIL = Date.parse('2027-01-01T00:00:00+08:00');
+  const isGiftQuery = (q) => Date.now() < GIFT_UNTIL && q.trim().replace(/[！!。.,，、?\s]/g, '') === '圣诞快乐';
   let giftDialog = null;
   function showGiftBox() {
     if (!giftDialog) {

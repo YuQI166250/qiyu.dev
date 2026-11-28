@@ -83,6 +83,12 @@
       opacity: 1;
     }
 
+    /* 点亮的高潮过后，暖光慢慢退下去，留出夜空的深色衬托金色的树 */
+    body.tree-is-lit.tree-glow-settled .sky-backdrop-warm {
+      opacity: 0.4;
+      transition: opacity 3.6s ease;
+    }
+
     /* 柔和暖黄色倾斜天光 */
     .golden-beams {
       position: fixed;
@@ -685,7 +691,8 @@
       margin: 0;
       font-size: 13.5px;
       line-height: 1.78;
-      color: rgba(238, 230, 216, 0.72);
+      color: rgba(244, 236, 222, 0.88);
+      text-wrap: balance;
     }
 
     .passcode-wrap {
@@ -1448,13 +1455,19 @@
     }
 
     .parcel-footer {
-      margin: 16px 0 0;
+      display: table;
+      margin: 18px auto 0;
+      padding: 7px 18px;
+      border-radius: 999px;
+      background: rgba(8, 16, 30, 0.42);
+      -webkit-backdrop-filter: blur(6px);
+      backdrop-filter: blur(6px);
       text-align: center;
       font-family: var(--serif);
-      font-size: 13px;
-      color: rgba(252, 240, 218, 0.78);
+      font-size: 14px;
+      color: #fdf3df;
       letter-spacing: 0.08em;
-      text-shadow: 0 2px 12px rgba(4, 8, 16, 0.65);
+      text-shadow: 0 1px 8px rgba(4, 8, 16, 0.7);
     }
 
     .hidden {
@@ -1588,7 +1601,7 @@
       }
 
       .envelope-front-pocket {
-        padding: 122px 20px 22px;
+        padding: 122px 22px 30px;
       }
 
       .cover-vignette-wrap {
@@ -1616,7 +1629,7 @@
       }
 
       .envelope-subtitle {
-        font-size: 13px;
+        font-size: 13.5px;
         line-height: 1.7;
       }
 
@@ -1791,14 +1804,14 @@
       }
 
       .parcel-footer {
-        margin-top: 12px;
-        font-size: 12.5px;
+        margin-top: 14px;
+        font-size: 13.5px;
       }
     }
 
     @media (max-width: 640px) and (max-height: 710px) {
       .envelope-front-pocket {
-        padding: 116px 18px 18px;
+        padding: 116px 20px 26px;
       }
 
       .cover-vignette-wrap {
@@ -1815,7 +1828,7 @@
       }
 
       .envelope-subtitle {
-        font-size: 12.5px;
+        font-size: 13px;
         line-height: 1.6;
       }
 
@@ -2417,8 +2430,8 @@
       const DEFAULT_CONFIG = {
         recipient: "你",
         sender: "暂时不在身边的人",
-        passcode: "",
         passcodeHint: "输入我们的小暗号",
+        closeAfter: "",
         envelopeStamp: "12.25",
         envelopeTitle: "一份不占地方的圣诞小包裹",
         envelopeSubtitle: "星光、初雪和一点点暖意，都在这封信里等你拆开",
@@ -2443,7 +2456,8 @@
           revealBadge: "冬日奶茶基金 · 支付宝红包",
           revealStamp: "已生效",
           revealText: "够买两杯热乎乎的奶茶啦，剩下的自己挑点小甜品",
-          alipayCode: "口令待填入",
+          alipayCode: "",
+          alipayLocked: "",
           copyButtonText: "点击复制支付宝红包口令",
           codeTipText: "打开支付宝 → 搜索「红包」粘贴上面口令就能领"
         },
@@ -2453,7 +2467,33 @@
       const cfg = Object.assign({}, DEFAULT_CONFIG, window.GIFT_CONFIG || {});
       const activeCfg = cfg;
       const activeTicket = Object.assign({}, DEFAULT_CONFIG.ticket, cfg.ticket || {});
-      const activeAlipayCode = String(activeTicket.alipayCode || "").trim();
+      // 节日过后自动收起：跳回博客首页
+      const closeAt = Date.parse(activeCfg.closeAfter || "");
+      if (closeAt && Date.now() >= closeAt) {
+        location.replace("/");
+        return;
+      }
+
+      // 口令用暗号加密后存放（scripts/lock-gift-code.mjs 生成），暗号本身不出现在代码里
+      const lockedCode = String(activeTicket.alipayLocked || "").trim();
+      const needsPasscode = Boolean(lockedCode);
+      let activeAlipayCode = needsPasscode ? "" : String(activeTicket.alipayCode || "").trim();
+
+      async function unlockAlipayCode(pass) {
+        const b64 = lockedCode.replace(/^v1\./, "");
+        const raw = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+        const enc = new TextEncoder();
+        const baseKey = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"]);
+        const key = await crypto.subtle.deriveKey(
+          { name: "PBKDF2", salt: raw.slice(0, 16), iterations: 300000, hash: "SHA-256" },
+          baseKey,
+          { name: "AES-GCM", length: 256 },
+          false,
+          ["decrypt"]
+        );
+        const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(16, 28) }, key, raw.slice(28));
+        return new TextDecoder().decode(plain);
+      }
 
       const $ = (id) => document.getElementById(id);
 
@@ -2510,7 +2550,8 @@
         drinkTagsEl.appendChild(tag);
       });
 
-      if (activeCfg.passcode) {
+      if (needsPasscode) {
+        $("open-btn-text").textContent = "输入暗号，再轻触火漆印章";
         $("passcode-wrap").classList.remove("hidden");
         $("passcode-input").placeholder = activeCfg.passcodeHint || "输入我们的小暗号";
       }
@@ -2713,6 +2754,7 @@
       let bokehTargetAlpha = 0.42;
       let bokehCurrentAlpha = 0.42;
       let litWarmthSmooth = 0;
+      let glowSettled = false;
 
       function buildHorizonCache(w, h, dpr) {
         const c = document.createElement("canvas");
@@ -3070,7 +3112,7 @@
         const h = skyH || window.innerHeight;
         skyCtx.clearRect(0, 0, w, h);
 
-        const targetWarmth = treeLit ? 1 : ignitionStarted ? Math.min(1, ignitionWave) : 0;
+        const targetWarmth = treeLit ? (glowSettled ? 0.5 : 1) : ignitionStarted ? Math.min(1, ignitionWave) : 0;
         litWarmthSmooth += (targetWarmth - litWarmthSmooth) * 0.032;
         const sceneWarmth = 0.18 + litWarmthSmooth * 0.82;
 
@@ -3534,18 +3576,32 @@
         }
       }
 
-      function unsealAndEnter() {
-        if (envelopeOpened) return;
+      let unlocking = false;
+      async function unsealAndEnter() {
+        if (envelopeOpened || unlocking) return;
 
         // 同步唤醒 Web Audio，保证移动端点击后能正常播放八音盒
         primeAudioContext();
 
-        if (activeCfg.passcode) {
-          const val = $("passcode-input").value.trim();
-          if (val !== String(activeCfg.passcode).trim()) {
+        if (needsPasscode) {
+          const input = $("passcode-input");
+          const val = input.value.trim();
+          if (!val) {
+            $("passcode-error").textContent = "先输入我们的小暗号哦~";
+            input.focus();
+            return;
+          }
+          unlocking = true;
+          try {
+            activeAlipayCode = (await unlockAlipayCode(val)).trim();
+          } catch (e) {
+            unlocking = false;
             $("passcode-error").textContent = "暗号好像差一点点，再试一下~";
             return;
           }
+          unlocking = false;
+          $("alipay-code-value").textContent = activeAlipayCode;
+          input.blur();
         }
 
         envelopeOpened = true;
@@ -3579,9 +3635,7 @@
       }
 
       $("wax-seal-btn").addEventListener("click", unsealAndEnter);
-      $("open-btn").addEventListener("click", () => {
-        if (!activeCfg.passcode) unsealAndEnter();
-      });
+      $("open-btn").addEventListener("click", unsealAndEnter);
       $("passcode-input").addEventListener("keydown", (e) => {
         if (e.key === "Enter") unsealAndEnter();
       });
@@ -4471,6 +4525,11 @@
       }
 
       function onTreeFullyLit() {
+        setTimeout(() => {
+          document.body.classList.add("tree-glow-settled");
+          glowSettled = true;
+          bokehTargetAlpha = 0.5;
+        }, 1800);
         $("tree-prompt-pill").textContent = activeCfg.treeLitHint;
         $("tree-message-caption").classList.add("visible");
         $("scroll-next-btn").classList.add("visible");
@@ -4783,7 +4842,11 @@
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(
-          `✦ ${activeTicket.scratchTip || "手指轻轻刮开奖券"} ✦`,
+          `✦ ${
+            matchMedia("(hover: hover) and (pointer: fine)").matches
+              ? activeTicket.scratchTipMouse || "按住鼠标，轻轻刮开奖券"
+              : activeTicket.scratchTip || "手指轻轻刮开奖券"
+          } ✦`,
           w / 2,
           h / 2
         );

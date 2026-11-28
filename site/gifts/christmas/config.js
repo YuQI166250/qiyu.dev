@@ -5,9 +5,12 @@ window.GIFT_CONFIG = {
   recipient: "蕊子",
   sender: "御子",
 
-  // 可选：打开暗号（留空 "" 则不用输密码；需要时填暗号即可开启输入门禁）
-  passcode: "",
+  // 暗号不写在这里：运行 node scripts/lock-gift-code.mjs 时输入，用来加密下面的支付宝口令。
+  // 加密后信封上会出现暗号输入框，输对了才能拆开，口令也才会显示出来。
   passcodeHint: "输入我们的小暗号",
+
+  // 节日过后自动收起：到这个时间后打开礼物页会跳回博客首页，搜索彩蛋也不再触发（北京时间）
+  closeAfter: "2027-01-01T00:00:00+08:00",
 
   // 信封文案
   envelopeStamp: "12.25",
@@ -46,8 +49,10 @@ window.GIFT_CONFIG = {
     revealStamp: "已生效",
     revealText: "够买两杯热乎乎的奶茶啦，剩下的自己挑点小甜品",
 
-    // ★ 重点：把你准备好的【支付宝口令红包码】填在这里（发给她之前记得换成真实口令！）
-    alipayCode: "请在config.js填入支付宝口令",
+    // ★ 真实口令不要直接写在这里（仓库公开，谁都能看到）。
+    //   运行 node scripts/lock-gift-code.mjs，输入暗号和口令，会自动填好 alipayLocked。
+    alipayCode: "",
+    alipayLocked: "",
     copyButtonText: "点击复制支付宝红包口令",
     codeTipText: "打开支付宝 → 搜索「红包」粘贴上面口令就能领"
   },
