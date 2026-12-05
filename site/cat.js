@@ -12,8 +12,8 @@
 
   // 猫在两张原画中的范围（尾巴到前爪、耳尖到身下），按原图像素实测后换算成比例
   const CATS = {
-    desktop: { box: [577 / 1774, 580 / 887, 728 / 1774, 635 / 887], edge: 'assets/hero/panorama-edge-desktop.png' },
-    mobile: { box: [148 / 665, 580 / 887, 298 / 665, 634 / 887], edge: 'assets/hero/panorama-edge-mobile.png' },
+    desktop: [577 / 1774, 580 / 887, 728 / 1774, 635 / 887],
+    mobile: [148 / 665, 580 / 887, 298 / 665, 634 / 887],
   };
   // 墙上那只海鸥的落脚点（原图比例）和宽度（占原图宽度的比例）；铺满全屏时裁切会变，所以跟猫一起按原图坐标摆
   const GULLS = { desktop: { at: [0.591, 0.797], width: 0.05 }, mobile: { at: [0.496, 0.708], width: 0.15 } };
@@ -31,37 +31,17 @@
   const pool = (time) => LINES[time].flatMap((line, i) => [line, ANY[i]]).concat(ANY.slice(LINES[time].length));
   const SHOW_MS = 3200;
 
-  let clicks = 0, hideTimer = 0, edges = {}, cat = null, said = '';
+  let clicks = 0, hideTimer = 0, cat = null, said = '';
 
-  // 读取水彩边缘遮罩，用来判断猫所在处是否清晰可见
-  function loadEdge(src) {
-    if (!edges[src]) {
-      edges[src] = new Promise((resolve) => {
-        const el = new Image();
-        el.onload = () => {
-          const c = document.createElement('canvas');
-          c.width = el.naturalWidth; c.height = el.naturalHeight;
-          const ctx = c.getContext('2d', { willReadFrequently: true });
-          ctx.drawImage(el, 0, 0);
-          resolve((u, v) => ctx.getImageData(Math.min(c.width - 1, u * c.width) | 0, Math.min(c.height - 1, v * c.height) | 0, 1, 1).data[3] / 255);
-        };
-        el.onerror = () => resolve(null);
-        el.src = src;
-      });
-    }
-    return edges[src];
-  }
-
-  async function place() {
+  function place() {
     if (!img.complete || !img.naturalWidth) return;
     const kind = img.currentSrc.includes('mobile') ? 'mobile' : 'desktop';
-    const def = CATS[kind];
     const fw = figure.clientWidth, fh = figure.clientHeight;
     const iw = img.naturalWidth, ih = img.naturalHeight;
     const s = Math.max(fw / iw, fh / ih); // object-fit: cover
     const [px, py] = getComputedStyle(img).objectPosition.split(' ').map((v) => parseFloat(v) / 100);
     const ox = (fw - iw * s) * px, oy = (fh - ih * s) * py;
-    const [u0, v0, u1, v1] = def.box;
+    const [u0, v0, u1, v1] = CATS[kind];
     const r = { left: ox + u0 * iw * s, top: oy + v0 * ih * s, width: (u1 - u0) * iw * s, height: (v1 - v0) * ih * s };
 
     const wallGull = figure.querySelector('.wall-gull');
@@ -71,14 +51,8 @@
       wallGull.classList.add('is-placed');
     }
 
-    // 铺满全屏的海景只有下缘渐隐：猫不能落进最下面那段淡出里；四周带水彩边缘时按边缘遮罩判断
-    const full = figure.classList.contains('is-full');
-    let visible = r.left >= 0 && r.top >= 0 && r.left + r.width <= fw && r.top + r.height <= (full ? fh * 0.8 : fh);
-    if (visible && !full) {
-      const alpha = await loadEdge(def.edge);
-      // 猫身中心和头部都要落在遮罩基本不透明的区域里
-      visible = !alpha || [0.5, HEAD].every((k) => alpha((r.left + r.width * k) / fw, (r.top + r.height * 0.5) / fh) > 0.85);
-    }
+    // 铺满全屏的海景下缘有渐隐：猫不能被裁出画框，也不能落进最下面那段淡出里
+    const visible = r.left >= 0 && r.top >= 0 && r.left + r.width <= fw && r.top + r.height <= fh * 0.8;
     cat = visible ? r : null;
     spot.hidden = !visible;
     if (!visible) { hide(); return; }

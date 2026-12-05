@@ -251,13 +251,29 @@
     const box = document.createElement('dialog');
     box.className = 'lightbox';
     box.setAttribute('aria-label', '查看大图');
-    const big = document.createElement('img');
-    box.appendChild(big);
+    box.innerHTML = `<button class="lightbox-close" type="button" aria-label="关闭大图">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg>
+    </button>
+    <figure class="lightbox-frame"><img alt=""><figcaption class="lightbox-caption" hidden></figcaption></figure>`;
+    const big = box.querySelector('img');
+    const caption = box.querySelector('.lightbox-caption');
     document.body.appendChild(box);
-    box.addEventListener('click', () => box.close());
+    let closing = 0;
+    const close = () => {
+      if (!box.open || closing) return;
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) { box.close(); return; }
+      box.classList.add('is-closing');
+      closing = setTimeout(() => { closing = 0; box.close(); }, 220);
+    };
+    box.addEventListener('click', (e) => { if (!e.target.closest('.lightbox-caption')) close(); });
+    box.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+    box.addEventListener('close', () => { clearTimeout(closing); closing = 0; box.classList.remove('is-closing'); });
     images.forEach((el) => el.addEventListener('click', () => {
       big.src = el.currentSrc || el.src;
       big.alt = el.alt;
+      caption.textContent = el.alt;
+      caption.hidden = !el.alt;
+      box.classList.remove('is-closing');
       box.showModal();
     }));
   }

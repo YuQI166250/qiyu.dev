@@ -281,10 +281,16 @@ const sideCards = (posts) => {
 </div>`;
 };
 
+const ICON_TOC = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5.5h9.5M7 10h9.5M7 14.5h9.5"/><circle cx="3.8" cy="5.5" r=".6"/><circle cx="3.8" cy="10" r=".6"/><circle cx="3.8" cy="14.5" r=".6"/></svg>';
+const tocList = (toc) => `<ol>${toc.map((t) => `<li class="toc-l${t.level}"><a href="#${t.id}">${esc(t.text)}</a></li>`).join('')}</ol>`;
 const tocCard = (toc) => toc.length < 2 ? '' : `<nav class="side-card toc" aria-label="本文目录">
-  <h2 class="side-title"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5.5h9.5M7 10h9.5M7 14.5h9.5"/><circle cx="3.8" cy="5.5" r=".6"/><circle cx="3.8" cy="10" r=".6"/><circle cx="3.8" cy="14.5" r=".6"/></svg>本文目录</h2>
-  <ol>${toc.map((t) => `<li class="toc-l${t.level}"><a href="#${t.id}">${esc(t.text)}</a></li>`).join('')}</ol>
+  <h2 class="side-title">${ICON_TOC}本文目录</h2>
+  ${tocList(toc)}
 </nav>`;
+const mobileToc = (toc) => toc.length < 2 ? '' : `<details class="toc-mobile">
+    <summary>${ICON_TOC}<span>本文目录</span><svg class="toc-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg></summary>
+    ${tocList(toc)}
+  </details>`;
 
 // ---------- 页面外壳：页头、页脚、侧栏卡片都来自首页 ----------
 function shellFrom(index) {
@@ -293,7 +299,6 @@ function shellFrom(index) {
   const pick = (re, what) => { const m = re.exec(index); if (!m) throw new Error(`site/index.html 里找不到${what}`); return rooted(m[0]); };
   const header = pick(/<header class="site-header[\s\S]*?<\/header>/, '页头');
   const footer = pick(/<footer class="site-footer"[\s\S]*?<\/footer>/, '页脚');
-  const defs = pick(/<svg class="tone-defs"[\s\S]*?<\/svg>/, '滤镜定义');
   const masthead = pick(/<!-- blog:masthead -->[\s\S]*?<!-- \/blog:masthead -->/, '标题区')
     .replace(/<h1 class="masthead-title"[^>]*>(.*?)<\/h1>/, '<p class="masthead-title"><a href="/">$1</a></p>')
     .replace(/ aria-current="page"/g, ''); // 首页上的高亮去掉，由各页面自己标
@@ -321,7 +326,6 @@ function shellFrom(index) {
 </head>
 <body class="${bodyClass}">
   <a class="skip-link" href="#main">跳到正文</a>
-  ${defs}
 
   ${header}
 
@@ -408,6 +412,7 @@ for (const [k, p] of posts.entries()) {
     <p class="post-stats">约 ${p.words} 字<span class="dot" aria-hidden="true"> · </span>读完大约 ${Math.max(1, Math.round(p.words / 400))} 分钟${p.updated ? `<span class="dot" aria-hidden="true"> · </span>更新于 <time datetime="${p.updated}">${p.updated}</time>` : ''}</p>
   </header>
   ${p.cover ? img(p.cover, '').replace('<img', '<img class="post-hero"').replace(' loading="lazy"', ' fetchpriority="high"') : ''}
+  ${mobileToc(p.toc)}
   <div class="prose">
 ${p.html}
   </div>
