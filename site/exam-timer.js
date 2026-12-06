@@ -114,19 +114,33 @@
     return state.accumulatedMs;
   }
 
-  // ---------- 本地持久化 ----------
+  // ---------- 本地持久化（只保留进行中/暂停中的考场以防手滑刷新；交卷后下次打开自动回到干净考前准备） ----------
   function saveState() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+    try {
+      const payload = state.phase === 'finished'
+        ? { phase: 'idle', durationMin: state.durationMin, warnMin: state.warnMin }
+        : state;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch {}
   }
   function loadState() {
     try {
       const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
       if (!raw || typeof raw !== 'object') return;
+      const durationMin = Math.min(600, Math.max(1, Number(raw.durationMin) || 120));
+      const warnMin = [0, 5, 10, 15].includes(Number(raw.warnMin)) ? Number(raw.warnMin) : 15;
+      const active = raw.phase === 'running' || raw.phase === 'paused' || raw.phase === 'overtime';
+      const stale = raw.startedWall && Date.now() - Number(raw.startedWall) > 12 * 3600 * 1000;
+      if (!active || stale) {
+        state = { ...state, phase: 'idle', durationMin, warnMin };
+        saveState();
+        return;
+      }
       state = {
         ...state,
         ...raw,
-        durationMin: Math.min(600, Math.max(1, Number(raw.durationMin) || 120)),
-        warnMin: [0, 5, 10, 15].includes(Number(raw.warnMin)) ? Number(raw.warnMin) : 15,
+        durationMin,
+        warnMin,
         subject: String(raw.subject || '').slice(0, 40),
         laps: Array.isArray(raw.laps) ? raw.laps : [],
       };
