@@ -226,7 +226,7 @@
     <div class="exam-laps" id="exam-laps" hidden>
       <div class="laps-head">
         <h2 class="laps-title">做题分段记录</h2>
-        <span class="laps-tip">点击名称可直接改成题型（如「选择填空」「大题一」）</span>
+        <span class="laps-tip">考试时只管打点，交卷后可统一修改各段名称</span>
       </div>
       <ol class="laps-list" id="laps-list"></ol>
     </div>
@@ -243,14 +243,19 @@
     <div class="summary-metrics" id="summary-metrics"></div>
 
     <div class="summary-breakdown" id="summary-breakdown" hidden>
-      <h3 class="breakdown-title">各部分用时分配</h3>
+      <div class="breakdown-head">
+        <h3 class="breakdown-title">各部分用时分配</h3>
+        <span class="breakdown-tip">点击名称可修改，导出图片与文字同步更新</span>
+      </div>
       <div class="breakdown-bar" id="breakdown-bar" aria-hidden="true"></div>
       <ol class="breakdown-list" id="breakdown-list"></ol>
     </div>
 
     <div class="summary-actions">
       <button type="button" class="exam-btn exam-btn-primary" id="new-exam-btn">再来一场</button>
-      <button type="button" class="exam-btn exam-btn-ghost" id="copy-summary-btn">复制复盘记录</button>
+      <button type="button" class="exam-btn exam-btn-lap" id="copy-img-btn">复制图片</button>
+      <button type="button" class="exam-btn exam-btn-finish" id="save-img-btn">保存图片</button>
+      <button type="button" class="exam-btn exam-btn-ghost" id="copy-summary-btn">复制文字</button>
     </div>
   </section>
 </div>

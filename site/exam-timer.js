@@ -33,6 +33,8 @@
   const breakdownBar = $('breakdown-bar');
   const breakdownList = $('breakdown-list');
   const newExamBtn = $('new-exam-btn');
+  const copyImgBtn = $('copy-img-btn');
+  const saveImgBtn = $('save-img-btn');
   const copySummaryBtn = $('copy-summary-btn');
   const bellToggle = $('bell-toggle');
   const bellLabel = $('bell-label');
@@ -368,10 +370,36 @@
         breakdownBar.appendChild(seg);
 
         const item = document.createElement('li');
-        item.innerHTML = `
-          <span class="bd-dot" style="background:${color}"></span>
-          <span class="bd-name">${escapeHtml(lap.name)}${lap.overtime ? ' <em>超时段</em>' : ''}</span>
-          <span class="bd-val">${formatChinese(lap.splitMs)} <small>(${pct}%)</small></span>`;
+        const dot = document.createElement('span');
+        dot.className = 'bd-dot';
+        dot.style.background = color;
+
+        const nameWrap = document.createElement('span');
+        nameWrap.className = 'bd-name';
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.className = 'bd-name-input';
+        nameInput.maxLength = 24;
+        nameInput.value = lap.name;
+        nameInput.setAttribute('aria-label', `修改第 ${i + 1} 段名称`);
+        nameInput.addEventListener('input', () => {
+          const nextName = nameInput.value.trim() || `第 ${i + 1} 部分`;
+          state.laps[i].name = nextName;
+          seg.title = `${nextName}：${formatChinese(lap.splitMs)}（${pct}%）`;
+          saveState();
+        });
+        nameWrap.appendChild(nameInput);
+        if (lap.overtime) {
+          const em = document.createElement('em');
+          em.textContent = '超时段';
+          nameWrap.appendChild(em);
+        }
+
+        const val = document.createElement('span');
+        val.className = 'bd-val';
+        val.innerHTML = `${formatChinese(lap.splitMs)} <small>(${pct}%)</small>`;
+
+        item.append(dot, nameWrap, val);
         breakdownList.appendChild(item);
       });
     } else {
@@ -401,6 +429,284 @@
       });
     }
     return lines.join('\n');
+  }
+
+  // ---------- 复盘小票导出为 2× 高清 PNG（跟随当前白天 / 黄昏 / 夜晚配色） ----------
+  const CARD_THEMES = {
+    day: {
+      paper: '#fbf7ec', card: '#fffdf8', border: 'rgba(29, 75, 107, 0.12)',
+      ink: '#1d4b6b', muted: '#557587', sea: '#1f6fa8',
+      washA: 'rgba(253, 240, 194, 0.65)', washB: 'rgba(196, 226, 243, 0.58)',
+      box: 'rgba(214, 236, 247, 0.34)', goodBg: 'rgba(227, 240, 211, 0.62)', goodInk: '#346f26',
+      overBg: 'rgba(252, 220, 214, 0.62)', overInk: '#b23b2a',
+      panel: 'rgba(255, 255, 255, 0.72)', line: 'rgba(29, 75, 107, 0.1)',
+      waveBack: 'rgba(207, 231, 243, 0.65)', waveFront: 'rgba(185, 220, 238, 0.72)',
+    },
+    dusk: {
+      paper: '#fbeee3', card: '#fffaf4', border: 'rgba(196, 96, 62, 0.18)',
+      ink: '#3a3a5c', muted: '#6e6278', sea: '#c4603e',
+      washA: 'rgba(255, 196, 140, 0.52)', washB: 'rgba(214, 188, 238, 0.48)',
+      box: 'rgba(252, 214, 190, 0.34)', goodBg: 'rgba(227, 240, 211, 0.56)', goodInk: '#346f26',
+      overBg: 'rgba(252, 210, 200, 0.58)', overInk: '#b23b2a',
+      panel: 'rgba(255, 252, 248, 0.75)', line: 'rgba(196, 96, 62, 0.14)',
+      waveBack: 'rgba(243, 201, 180, 0.65)', waveFront: 'rgba(215, 189, 227, 0.7)',
+    },
+    night: {
+      paper: '#111a33', card: '#1a2546', border: 'rgba(170, 190, 255, 0.16)',
+      ink: '#e4e9f5', muted: '#a3b0cc', sea: '#8db8ef',
+      washA: 'rgba(255, 220, 150, 0.1)', washB: 'rgba(100, 132, 240, 0.24)',
+      box: 'rgba(140, 170, 255, 0.1)', goodBg: 'rgba(110, 185, 110, 0.16)', goodInk: '#a4e09e',
+      overBg: 'rgba(255, 138, 120, 0.18)', overInk: '#ffa494',
+      panel: 'rgba(15, 24, 48, 0.58)', line: 'rgba(200, 215, 255, 0.12)',
+      waveBack: 'rgba(34, 50, 92, 0.8)', waveFront: 'rgba(44, 66, 119, 0.85)',
+    },
+  };
+
+  function rr(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+
+  function fitText(ctx, text, maxW) {
+    if (ctx.measureText(text).width <= maxW) return text;
+    let s = text;
+    while (s.length > 1 && ctx.measureText(s + '…').width > maxW) s = s.slice(0, -1);
+    return s + '…';
+  }
+
+  async function renderSummaryBlob() {
+    try { await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 300))]); } catch {}
+    const mode = CARD_THEMES[document.documentElement.dataset.time] ? document.documentElement.dataset.time : 'day';
+    const pal = CARD_THEMES[mode];
+    const SANS = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
+    const TITLE = '"QiyuTitle", ' + SANS;
+
+    const totalMs = state.durationMin * 60000;
+    const usedMs = state.accumulatedMs;
+    const diffMs = usedMs - totalMs;
+    const isOver = diffMs > 1000;
+    const isEarly = diffMs < -1000;
+    const laps = state.laps.length && usedMs > 0 ? state.laps : [];
+
+    const W = 820;
+    const pad = 34;
+    const cardW = W - pad * 2;
+    const breakdownH = laps.length ? 86 + laps.length * 36 + 18 : 0;
+    const H = 376 + (laps.length ? breakdownH + 22 : 0) + 56;
+    const scale = 2;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = W * scale;
+    canvas.height = H * scale;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+
+    // 纸面底色 + 柔和海边水彩晕染
+    ctx.fillStyle = pal.paper;
+    ctx.fillRect(0, 0, W, H);
+    const g1 = ctx.createRadialGradient(W * 0.88, H * 0.06, 0, W * 0.88, H * 0.06, W * 0.52);
+    g1.addColorStop(0, pal.washA);
+    g1.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g1;
+    ctx.fillRect(0, 0, W, H);
+    const g2 = ctx.createRadialGradient(W * 0.12, H * 0.94, 0, W * 0.12, H * 0.94, W * 0.56);
+    g2.addColorStop(0, pal.washB);
+    g2.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g2;
+    ctx.fillRect(0, 0, W, H);
+
+    // 主卡片
+    const cardX = pad, cardY = pad, cardH = H - pad * 2 - 22;
+    ctx.save();
+    ctx.shadowColor = mode === 'night' ? 'rgba(2, 6, 18, 0.45)' : 'rgba(29, 75, 107, 0.12)';
+    ctx.shadowBlur = 28;
+    ctx.shadowOffsetY = 10;
+    rr(ctx, cardX, cardY, cardW, cardH, 20);
+    ctx.fillStyle = pal.card;
+    ctx.fill();
+    ctx.restore();
+
+    rr(ctx, cardX, cardY, cardW, cardH, 20);
+    ctx.strokeStyle = pal.border;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // 底部柔和海浪剪裁层
+    ctx.save();
+    rr(ctx, cardX, cardY, cardW, cardH, 20);
+    ctx.clip();
+    const waveY = cardY + cardH - 36;
+    ctx.beginPath();
+    ctx.moveTo(cardX, waveY + 10);
+    ctx.bezierCurveTo(cardX + cardW * 0.25, waveY - 10, cardX + cardW * 0.55, waveY + 22, cardX + cardW, waveY + 4);
+    ctx.lineTo(cardX + cardW, cardY + cardH);
+    ctx.lineTo(cardX, cardY + cardH);
+    ctx.closePath();
+    ctx.fillStyle = pal.waveBack;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(cardX, waveY + 18);
+    ctx.bezierCurveTo(cardX + cardW * 0.35, waveY + 30, cardX + cardW * 0.68, waveY, cardX + cardW, waveY + 18);
+    ctx.lineTo(cardX + cardW, cardY + cardH);
+    ctx.lineTo(cardX, cardY + cardH);
+    ctx.closePath();
+    ctx.fillStyle = pal.waveFront;
+    ctx.fill();
+    ctx.restore();
+
+    // 印章徽章
+    const cx = W / 2;
+    const stampText = isOver ? '超时交卷' : '按时交卷';
+    ctx.font = `600 13px ${SANS}`;
+    const stampW = ctx.measureText(stampText).width + 30;
+    rr(ctx, cx - stampW / 2, cardY + 34, stampW, 28, 14);
+    ctx.fillStyle = isOver ? pal.overBg : pal.goodBg;
+    ctx.fill();
+    ctx.fillStyle = isOver ? pal.overInk : pal.goodInk;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(stampText, cx, cardY + 48.5);
+
+    // 标题与副信息
+    ctx.font = `400 32px ${TITLE}`;
+    ctx.fillStyle = pal.ink;
+    ctx.fillText('本场模考用时复盘', cx, cardY + 96);
+
+    const subj = state.subject ? `《${state.subject}》 · ` : '';
+    const meta = `${subj}${formatDateHM(state.startedWall)} 开考 — ${formatHM(state.endedWall)} 交卷`;
+    ctx.font = `400 14.5px ${SANS}`;
+    ctx.fillStyle = pal.muted;
+    ctx.fillText(fitText(ctx, meta, cardW - 64), cx, cardY + 130);
+
+    // 三块核心指标卡片
+    const mGap = 14;
+    const innerPad = 42;
+    const innerW = cardW - innerPad * 2;
+    const mW = (innerW - mGap * 2) / 3;
+    const mY = cardY + 162;
+    const mH = 84;
+    const metrics = [
+      { label: '规定时长', value: `${state.durationMin} 分钟`, bg: pal.box },
+      { label: '实际总耗时', value: formatChinese(usedMs), bg: pal.box },
+      {
+        label: isOver ? '超时用时' : isEarly ? '提前完成' : '准点完成',
+        value: isOver ? `+${formatChinese(diffMs)}` : isEarly ? formatChinese(-diffMs) : '0 秒',
+        bg: isOver ? pal.overBg : pal.goodBg,
+      },
+    ];
+    metrics.forEach((m, i) => {
+      const mx = cardX + innerPad + i * (mW + mGap);
+      rr(ctx, mx, mY, mW, mH, 14);
+      ctx.fillStyle = m.bg;
+      ctx.fill();
+      ctx.strokeStyle = pal.line;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.font = `400 13px ${SANS}`;
+      ctx.fillStyle = pal.muted;
+      ctx.fillText(m.label, mx + mW / 2, mY + 28);
+      ctx.font = `700 19px ${SANS}`;
+      ctx.fillStyle = pal.ink;
+      ctx.fillText(fitText(ctx, m.value, mW - 20), mx + mW / 2, mY + 56);
+    });
+
+    // 分段用时分配面板
+    if (laps.length) {
+      const bX = cardX + innerPad;
+      const bY = mY + mH + 22;
+      rr(ctx, bX, bY, innerW, breakdownH, 16);
+      ctx.fillStyle = pal.panel;
+      ctx.fill();
+      ctx.strokeStyle = pal.line;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.font = `400 19px ${TITLE}`;
+      ctx.fillStyle = pal.ink;
+      ctx.fillText('各部分用时分配', bX + 22, bY + 30);
+
+      // 多彩占比进度条
+      const barX = bX + 22, barY = bY + 50, barW = innerW - 44, barH = 11;
+      ctx.save();
+      rr(ctx, barX, barY, barW, barH, 6);
+      ctx.clip();
+      let curX = barX;
+      laps.forEach((lap, i) => {
+        const segW = Math.max(4, (lap.splitMs / usedMs) * barW);
+        ctx.fillStyle = BAR_COLORS[i % BAR_COLORS.length];
+        ctx.fillRect(curX, barY, i === laps.length - 1 ? barX + barW - curX : segW - 2, barH);
+        curX += segW;
+      });
+      ctx.restore();
+
+      // 明细行
+      laps.forEach((lap, i) => {
+        const ry = bY + 86 + i * 36;
+        const color = BAR_COLORS[i % BAR_COLORS.length];
+        const pct = Math.max(1, Math.round((lap.splitMs / usedMs) * 100));
+
+        ctx.beginPath();
+        ctx.arc(barX + 6, ry, 5, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+
+        const valStr = `${formatChinese(lap.splitMs)}  (${pct}%)`;
+        ctx.textAlign = 'right';
+        ctx.font = `600 14.5px ${SANS}`;
+        const valW = ctx.measureText(valStr).width;
+        ctx.fillStyle = pal.ink;
+        ctx.fillText(valStr, barX + barW, ry);
+
+        const labelText = lap.name + (lap.overtime ? '  [超时段]' : '');
+        ctx.textAlign = 'left';
+        ctx.font = `400 14.5px ${SANS}`;
+        ctx.fillStyle = lap.overtime ? pal.overInk : pal.ink;
+        ctx.fillText(fitText(ctx, labelText, barW - valW - 34), barX + 22, ry);
+      });
+    }
+
+    // 底部落款
+    ctx.textAlign = 'center';
+    ctx.font = `400 12.5px ${SANS}`;
+    ctx.fillStyle = pal.muted;
+    ctx.fillText('QIYU的海边小世界 · qiyu.dev', cx, H - 20);
+
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('生成图片失败'))), 'image/png');
+    });
+  }
+
+  function summaryFilename() {
+    const d = new Date(state.endedWall || Date.now());
+    const dateTag = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}`;
+    const cleanSubj = state.subject.replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
+    return `模考复盘-${cleanSubj ? `${cleanSubj}-` : ''}${dateTag}.png`;
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  function flashBtn(btn, msg, originLabel) {
+    btn.textContent = msg;
+    setTimeout(() => { btn.textContent = originLabel; }, 1900);
   }
 
   // ---------- 主界面同步与逐秒刷新 ----------
@@ -626,13 +932,70 @@
 
   copySummaryBtn.addEventListener('click', () => {
     const text = buildSummaryText();
-    const done = (ok) => {
-      copySummaryBtn.textContent = ok ? '已复制复盘记录' : '复制失败';
-      setTimeout(() => { copySummaryBtn.textContent = '复制复盘记录'; }, 1800);
-    };
+    const done = (ok) => flashBtn(copySummaryBtn, ok ? '已复制文字' : '复制失败', '复制文字');
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => done(true), () => done(false));
     else done(false);
   });
+
+  if (copyImgBtn) {
+    copyImgBtn.addEventListener('click', async () => {
+      const origin = '复制图片';
+      copyImgBtn.textContent = '生成中…';
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof window.ClipboardItem === 'function') {
+          // 直接把 Promise<Blob> 传给 ClipboardItem，兼顾 Chrome / Edge 与 Safari 的用户手势策略
+          await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': renderSummaryBlob() })]);
+          flashBtn(copyImgBtn, '已复制图片', origin);
+          return;
+        }
+        // 不支持写入图片到剪贴板的浏览器，自动降级为下载 PNG
+        const blob = await renderSummaryBlob();
+        downloadBlob(blob, summaryFilename());
+        flashBtn(copyImgBtn, '已为你保存图片', origin);
+      } catch {
+        try {
+          const blob = await renderSummaryBlob();
+          downloadBlob(blob, summaryFilename());
+          flashBtn(copyImgBtn, '已为你保存图片', origin);
+        } catch {
+          flashBtn(copyImgBtn, '导出失败', origin);
+        }
+      }
+    });
+  }
+
+  if (saveImgBtn) {
+    saveImgBtn.addEventListener('click', async () => {
+      const origin = '保存图片';
+      saveImgBtn.textContent = '生成中…';
+      try {
+        const blob = await renderSummaryBlob();
+        const filename = summaryFilename();
+        if (typeof window.showSaveFilePicker === 'function') {
+          try {
+            const handle = await window.showSaveFilePicker({
+              suggestedName: filename,
+              types: [{ description: 'PNG 图片', accept: { 'image/png': ['.png'] } }],
+            });
+            const writable = await handle.createWritable();
+            await writable.write(blob);
+            await writable.close();
+            flashBtn(saveImgBtn, '已保存图片', origin);
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') {
+              saveImgBtn.textContent = origin;
+              return;
+            }
+          }
+        }
+        downloadBlob(blob, filename);
+        flashBtn(saveImgBtn, '已开始下载', origin);
+      } catch {
+        flashBtn(saveImgBtn, '保存失败', origin);
+      }
+    });
+  }
 
   bellToggle.addEventListener('click', () => {
     bellOn = !bellOn;
