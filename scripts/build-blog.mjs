@@ -67,7 +67,19 @@ const GISCUS = {
   category: 'Announcements',
   categoryId: 'DIC_kwDOVc7bXs4DLJEl',
 };
-const GENERATED = ['posts', 'archives', 'categories', 'tags', 'about']; // 每次重建前清空的目录
+const GENERATED = ['posts', 'archives', 'categories', 'tags', 'tools', 'about']; // 每次重建前清空的目录
+
+const TOOLS = [
+  {
+    slug: 'exam-timer',
+    url: '/tools/exam-timer/',
+    title: '模拟考试倒计时',
+    badge: '考场计时',
+    date: '2026-12-06',
+    summary: '刷真题与模考专用的安静考场屏：支持常用考试时长预设、开考与剩 15 分钟预警铃、做题分段打点复盘、到点自动转超时计时，以及防息屏的沉浸全屏模式。',
+    tags: ['考场铃声', '分段打点', '沉浸全屏', '超时补时'],
+  },
+];
 
 // ---------- 小工具 ----------
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -306,7 +318,7 @@ function shellFrom(index) {
   const picture = pick(/<picture>[\s\S]*?<\/picture>/, '海景插画').replace(/(src|srcset)="assets\//g, '$1="/assets/').replace(/, assets\//g, ', /assets/')
     .replace(/fetchpriority="high"\s*/, '').replace(/alt="[^"]*"/, 'alt=""');
 
-  return ({ title, description, nav, main, side, bodyClass = '', share }) => `<!doctype html>
+  return ({ title, description, nav, main, side, bodyClass = '', share, extraCss = '', extraJs = '', fullWidth = false }) => `<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
@@ -315,14 +327,14 @@ function shellFrom(index) {
   <meta name="description" content="${esc(description)}">
   <title>${esc(title)}</title>${share ? shareTags({ description, ...share }) : ''}
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/styles.css">${extraCss ? `\n  <link rel="stylesheet" href="${extraCss}">` : ''}
   <link rel="preload" href="/assets/fonts/title-font.woff" as="font" type="font/woff" crossorigin>
   <link rel="alternate" type="application/rss+xml" title="${SITE_NAME}" href="/feed.xml">
   <script src="/seaside-clock.js"></script>
   <script src="/ambience.js" defer></script>
   <script src="/seaside-time.js" defer></script>
   <script src="/season.js" defer></script>
-  <script src="/blog.js" defer></script>
+  <script src="/blog.js" defer></script>${extraJs ? `\n  <script src="${extraJs}" defer></script>` : ''}
 </head>
 <body class="${bodyClass}">
   <a class="skip-link" href="#main">跳到正文</a>
@@ -339,14 +351,14 @@ function shellFrom(index) {
       </figure>
     </section>
 
-    <section class="blog shell">
+    <section class="blog${fullWidth ? ' blog-wide' : ''} shell">
       <div class="blog-main">
 ${main}
-      </div>
+      </div>${fullWidth ? '' : `
       <aside class="blog-side" aria-label="侧栏">
         ${profile}
 ${side}
-      </aside>
+      </aside>`}
     </section>
   </main>
 
@@ -464,6 +476,197 @@ const groupPage = (kind, label, prefix, groups) => page({
 await write('categories/index.html', groupPage('categories', '分类', 'c', countBy(posts, 'category')));
 await write('tags/index.html', groupPage('tags', '标签', 't', countBy(posts, 'tags')));
 
+// 小工具栏目页 + 模拟考试倒计时页
+await write('tools/index.html', page({
+  title: `小工具 · ${TAB_NAME}`, description: `${AUTHOR} 做的一些纯前端实用小工具`, nav: '/tools/', side,
+  extraCss: '/exam-timer.css',
+  share: { path: '/tools/', title: `小工具 · ${SITE_NAME}` },
+  main: `<div class="page-card tools-intro">
+  <h1 class="page-title">小工具</h1>
+  <p class="page-sub">平时学习或折腾时顺手做的一些纯前端小工具，打开就能用，数据只留在你的浏览器里。</p>
+  <div class="tool-grid">
+    ${TOOLS.map((t) => `<article class="tool-item">
+      <a class="tool-item-link" href="${t.url}">
+        <span class="tool-item-icon" aria-hidden="true">
+          <svg viewBox="0 0 48 48">
+            <circle cx="24" cy="26" r="16" fill="currentColor" fill-opacity=".1"/>
+            <circle cx="24" cy="26" r="16" fill="none" stroke="currentColor" stroke-width="2.2"/>
+            <path d="M20 6h8M24 6v4M36.5 13.5l2.5-2.5M24 17v9l6 3.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span class="tool-item-body">
+          <span class="tool-item-head">
+            <h2 class="tool-item-title">${esc(t.title)}</h2>
+            <span class="tool-badge">${esc(t.badge)}</span>
+          </span>
+          <span class="tool-item-desc">${esc(t.summary)}</span>
+          <span class="tool-item-foot">
+            <span class="tool-tags">${t.tags.map((tag) => `<i>${esc(tag)}</i>`).join('')}</span>
+            <span class="tool-cta">进入考场 <span aria-hidden="true">→</span></span>
+          </span>
+        </span>
+      </a>
+    </article>`).join('\n    ')}
+  </div>
+</div>`,
+}));
+
+const examTool = TOOLS[0];
+await write('tools/exam-timer/index.html', page({
+  title: `${examTool.title} · ${TAB_NAME}`,
+  description: examTool.summary,
+  nav: '/tools/',
+  side: '',
+  fullWidth: true,
+  bodyClass: 'is-tool',
+  extraCss: '/exam-timer.css',
+  extraJs: '/exam-timer.js',
+  share: { path: examTool.url, title: `${examTool.title} · ${SITE_NAME}` },
+  main: `<div class="exam-shell" id="exam-app">
+  <nav class="tool-crumb" aria-label="面包屑">
+    <a href="/tools/">← 返回小工具</a>
+    <span class="tool-crumb-hint">支持快捷键：空格 开始/暂停 · L 分段打点 · F 沉浸全屏</span>
+  </nav>
+
+  <section class="page-card exam-stage" id="exam-stage" aria-labelledby="exam-heading">
+    <!-- 沉浸全屏顶栏（普通模式下也展示考场挂钟、状态和全屏/铃声按钮） -->
+    <header class="exam-topbar">
+      <div class="exam-wallclock" title="当前真实时间与本场考试起止时刻">
+        <svg class="analog-clock" viewBox="0 0 40 40" aria-hidden="true">
+          <circle cx="20" cy="20" r="17.5" class="analog-face"/>
+          <g class="analog-ticks">
+            <line x1="20" y1="4.5" x2="20" y2="7"/><line x1="35.5" y1="20" x2="33" y2="20"/>
+            <line x1="20" y1="35.5" x2="20" y2="33"/><line x1="4.5" y1="20" x2="7" y2="20"/>
+          </g>
+          <line x1="20" y1="20" x2="20" y2="11" class="analog-hand analog-hour" id="analog-hour"/>
+          <line x1="20" y1="20" x2="20" y2="7.5" class="analog-hand analog-min" id="analog-min"/>
+          <circle cx="20" cy="20" r="1.8" class="analog-pin"/>
+        </svg>
+        <div class="wallclock-meta">
+          <span class="wallclock-now" id="wallclock-now">--:--</span>
+          <span class="wallclock-span" id="exam-schedule">预计考试时段 --:-- — --:--</span>
+        </div>
+      </div>
+
+      <div class="exam-top-actions">
+        <span class="wakelock-pill" id="wakelock-pill" hidden title="已保持屏幕常亮，防止刷题时自动息屏">☀ 常亮中</span>
+        <button type="button" class="exam-icon-btn" id="bell-toggle" aria-pressed="true" title="考场铃声开关（开考、预警、交卷）">
+          <svg viewBox="0 0 20 20" aria-hidden="true" class="bell-on-icon"><path d="M10 3.2a4.6 4.6 0 0 0-4.6 4.6v2.7c0 .9-.4 1.8-1.1 2.4l-.5.4h12.4l-.5-.4a3.2 3.2 0 0 1-1.1-2.4V7.8A4.6 4.6 0 0 0 10 3.2Z"/><path d="M8.2 15.6a2 2 0 0 0 3.6 0"/></svg>
+          <svg viewBox="0 0 20 20" aria-hidden="true" class="bell-off-icon"><path d="M10 3.2a4.6 4.6 0 0 0-4.6 4.6v2.7c0 .9-.4 1.8-1.1 2.4l-.5.4h12.4l-.5-.4a3.2 3.2 0 0 1-1.1-2.4V7.8A4.6 4.6 0 0 0 10 3.2Z"/><path d="M8.2 15.6a2 2 0 0 0 3.6 0M3.5 3.5l13 13"/></svg>
+          <span id="bell-label">铃声开</span>
+        </button>
+        <button type="button" class="exam-icon-btn" id="bell-test" title="试听考场提示铃声">试听</button>
+        <button type="button" class="exam-icon-btn" id="fullscreen-btn" aria-pressed="false" title="切换沉浸全屏考场模式（快捷键 F）">
+          <svg viewBox="0 0 20 20" aria-hidden="true" class="fs-enter-icon"><path d="M3.5 7.5v-4h4M16.5 7.5v-4h-4M3.5 12.5v4h4M16.5 12.5v4h-4"/></svg>
+          <svg viewBox="0 0 20 20" aria-hidden="true" class="fs-exit-icon"><path d="M7.5 3.5v4h-4M12.5 3.5v4h4M7.5 16.5v-4h-4M12.5 16.5v-4h4"/></svg>
+          <span id="fullscreen-label">沉浸全屏</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 标题与状态徽章 -->
+    <div class="exam-title-block">
+      <div class="exam-status-row">
+        <span class="exam-status" id="exam-status" data-phase="idle">考前准备</span>
+      </div>
+      <h1 class="exam-heading" id="exam-heading">模拟考试倒计时</h1>
+      <p class="exam-subject-live" id="exam-subject-live" hidden></p>
+    </div>
+
+    <!-- 预警横幅 -->
+    <div class="exam-alert" id="exam-alert" role="status" aria-live="polite" hidden></div>
+
+    <!-- 主倒计时显示屏 -->
+    <div class="exam-clock-wrap">
+      <div class="exam-digits" id="exam-digits" aria-live="off">02:00:00</div>
+      <div class="exam-progress-track" aria-hidden="true">
+        <div class="exam-progress-bar" id="exam-progress-bar"></div>
+      </div>
+      <div class="exam-substats">
+        <span id="exam-elapsed">已用时 00:00</span>
+        <span id="exam-total-label">规定时长 120 分钟</span>
+      </div>
+    </div>
+
+    <!-- 考前设置面板（开考后收起，暂停或未开始时可改） -->
+    <div class="exam-setup" id="exam-setup">
+      <div class="setup-row">
+        <label class="setup-label" for="exam-subject">试卷 / 科目（选填）</label>
+        <input type="text" id="exam-subject" class="setup-subject-input" maxlength="40" placeholder="例如：高等数学期末真题 · 2025 卷" autocomplete="off">
+      </div>
+
+      <div class="setup-row">
+        <span class="setup-label">考试时长</span>
+        <div class="preset-chips" role="group" aria-label="常用考试时长">
+          <button type="button" class="preset-chip" data-min="45">45 分钟</button>
+          <button type="button" class="preset-chip" data-min="60">60 分钟</button>
+          <button type="button" class="preset-chip" data-min="90">90 分钟</button>
+          <button type="button" class="preset-chip is-active" data-min="120">120 分钟</button>
+          <button type="button" class="preset-chip" data-min="150">150 分钟</button>
+          <button type="button" class="preset-chip" data-min="180">180 分钟</button>
+        </div>
+        <div class="custom-min-row">
+          <label for="custom-minutes">自定义：</label>
+          <button type="button" class="step-btn" data-step="-5" aria-label="减少 5 分钟">−5</button>
+          <input type="number" id="custom-minutes" min="1" max="600" value="120" inputmode="numeric">
+          <span>分钟</span>
+          <button type="button" class="step-btn" data-step="5" aria-label="增加 5 分钟">+5</button>
+        </div>
+      </div>
+
+      <div class="setup-row setup-row-inline">
+        <label class="setup-label" for="warn-minutes">考前预警铃</label>
+        <select id="warn-minutes" class="setup-select">
+          <option value="15" selected>剩余 15 分钟响铃提醒</option>
+          <option value="10">剩余 10 分钟响铃提醒</option>
+          <option value="5">剩余 5 分钟响铃提醒</option>
+          <option value="0">不设中途预警</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- 核心操作栏 -->
+    <div class="exam-controls">
+      <button type="button" class="exam-btn exam-btn-primary" id="start-pause-btn">开始考试</button>
+      <button type="button" class="exam-btn exam-btn-lap" id="lap-btn" hidden>分段打点</button>
+      <button type="button" class="exam-btn exam-btn-finish" id="finish-btn" hidden>交卷结算</button>
+      <button type="button" class="exam-btn exam-btn-ghost" id="reset-btn" hidden>重置</button>
+    </div>
+
+    <!-- 实时分段打点列表 -->
+    <div class="exam-laps" id="exam-laps" hidden>
+      <div class="laps-head">
+        <h2 class="laps-title">做题分段记录</h2>
+        <span class="laps-tip">点击名称可直接改成题型（如「选择填空」「大题一」）</span>
+      </div>
+      <ol class="laps-list" id="laps-list"></ol>
+    </div>
+  </section>
+
+  <!-- 交卷复盘小结卡片 -->
+  <section class="page-card exam-summary" id="exam-summary" hidden aria-labelledby="summary-title">
+    <div class="summary-head">
+      <span class="summary-stamp" id="summary-stamp">已交卷</span>
+      <h2 class="summary-title" id="summary-title">本场模考用时复盘</h2>
+      <p class="summary-meta" id="summary-meta"></p>
+    </div>
+
+    <div class="summary-metrics" id="summary-metrics"></div>
+
+    <div class="summary-breakdown" id="summary-breakdown" hidden>
+      <h3 class="breakdown-title">各部分用时分配</h3>
+      <div class="breakdown-bar" id="breakdown-bar" aria-hidden="true"></div>
+      <ol class="breakdown-list" id="breakdown-list"></ol>
+    </div>
+
+    <div class="summary-actions">
+      <button type="button" class="exam-btn exam-btn-primary" id="new-exam-btn">再来一场</button>
+      <button type="button" class="exam-btn exam-btn-ghost" id="copy-summary-btn">复制复盘记录</button>
+    </div>
+  </section>
+</div>`,
+}));
+
 // 关于
 const about = await readFile(path.join(CONTENT, 'about.md'), 'utf8').catch(() => '');
 if (about) {
@@ -489,11 +692,16 @@ await write('404.html', page({
 </div>`,
 }));
 
-// 站内搜索索引
-await write('search.json', JSON.stringify(posts.map((p) => ({
-  title: p.title, url: p.url, date: p.date, category: p.category, tags: p.tags, summary: p.summary,
-  text: stripTags(p.html).replace(/\s+/g, ' ').slice(0, 6000),
-}))));
+// 站内搜索索引（包含文章与小工具）
+await write('search.json', JSON.stringify([
+  ...TOOLS.map((t) => ({
+    title: t.title, url: t.url, date: t.date, category: '小工具', tags: t.tags, summary: t.summary, text: t.summary,
+  })),
+  ...posts.map((p) => ({
+    title: p.title, url: p.url, date: p.date, category: p.category, tags: p.tags, summary: p.summary,
+    text: stripTags(p.html).replace(/\s+/g, ' ').slice(0, 6000),
+  })),
+]));
 
 // RSS
 const rfc822 = (d) => new Date(`${d}T00:00:00+08:00`).toUTCString();
@@ -525,6 +733,8 @@ const sitemapUrls = [
   { loc: '/archives/', lastmod: latest },
   { loc: '/categories/', lastmod: latest },
   { loc: '/tags/', lastmod: latest },
+  { loc: '/tools/', lastmod: TOOLS[0]?.date || latest },
+  ...TOOLS.map((t) => ({ loc: t.url, lastmod: t.date })),
   { loc: '/about/' },
 ];
 await write('sitemap.xml', `<?xml version="1.0" encoding="utf-8"?>

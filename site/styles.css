@@ -561,9 +561,12 @@ figure { margin: 0; }
   .site-nav a { gap: 4px; padding: 0 9px; font-size: 14px; letter-spacing: .04em; }
   .site-nav svg { width: 15px; height: 15px; }
 }
+@media (max-width: 480px) {
+  .site-nav svg { display: none; }
+}
 @media (max-width: 440px) {
-  .site-nav a { padding: 0 8px; }
-  .site-nav svg { display: none; }   .blog { gap: 20px; }
+  .site-nav a { padding: 0 7px; }
+  .blog { gap: 20px; }
   .post-card-body { padding: 18px 18px 14px; }
   .post-cover img { aspect-ratio: 2 / 1; }
   .page-card { padding: 22px 18px 26px; }
