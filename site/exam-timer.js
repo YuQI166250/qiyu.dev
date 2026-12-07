@@ -783,6 +783,7 @@
       digitsEl.textContent = `+${formatClock(overSec)}`;
       progressBar.style.transform = 'scaleX(1)';
       if (state.phase === 'overtime') document.title = `[+${formatShort(Math.abs(remainMs))}] 超时作答 · QIYU`;
+      else if (state.phase === 'paused') document.title = `[已暂停] 模拟考试 · QIYU`;
     } else {
       const remSec = remainMs / 1000;
       digitsEl.textContent = formatClock(remSec);
@@ -838,6 +839,21 @@
     renderLaps();
     renderTick();
     updateWakeLock();
+    scheduleBells();
+  }
+
+  // 切到别的标签页久了，浏览器会把 setInterval 降到约一分钟一次，铃声可能晚响；
+  // 所以给预警铃和到点铃各定一个准点的单次计时器，到时间直接检查一次。
+  let bellTimers = [];
+  function scheduleBells() {
+    bellTimers.forEach(clearTimeout);
+    bellTimers = [];
+    if (state.phase !== 'running') return;
+    const remainMs = state.durationMin * 60000 - getElapsedMs();
+    const warnMs = state.warnMin * 60000;
+    const delays = [remainMs];
+    if (state.warnMin > 0 && !state.warnFired && remainMs > warnMs) delays.push(remainMs - warnMs);
+    for (const ms of delays) if (ms > 0) bellTimers.push(setTimeout(() => renderTick(), ms + 20));
   }
 
   // ---------- 状态切换动作 ----------
