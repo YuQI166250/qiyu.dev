@@ -57,7 +57,14 @@ const shareTags = ({ path: url, title, description, image = SHARE_IMAGE, type = 
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">${published ? `
   <meta property="article:published_time" content="${published}">` : ''}
-  <meta name="twitter:card" content="summary_large_image">`;
+  <meta name="twitter:card" content="summary_large_image">${type === 'article' ? `
+  <script type="application/ld+json">${jsonLd({
+    '@context': 'https://schema.org', '@type': 'BlogPosting', headline: title, description,
+    image: `${SITE_URL}${image}`, datePublished: published, mainEntityOfPage: `${SITE_URL}${url}`,
+    author: { '@type': 'Person', name: AUTHOR, url: `${SITE_URL}/` },
+  })}</script>` : ''}`;
+// 结构化数据（JSON-LD）：告诉搜索引擎这是一篇博客文章；把 < 转义掉，标题里有 </script> 也不会断
+const jsonLd = (data) => JSON.stringify(data).replace(/</g, '\\u003c');
 const HOME_LIMIT = 10; // 首页最多列几篇，更早的去归档页看
 // 评论：giscus，评论存在仓库的 GitHub Discussions 里，访客用 GitHub 账号登录后留言。
 // repoId、categoryId 在 https://giscus.app 填入仓库名后获得；两个都填了才显示评论区。
