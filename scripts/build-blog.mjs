@@ -318,13 +318,14 @@ function shellFrom(index) {
   const picture = pick(/<picture>[\s\S]*?<\/picture>/, '海景插画').replace(/(src|srcset)="assets\//g, '$1="/assets/').replace(/, assets\//g, ', /assets/')
     .replace(/fetchpriority="high"\s*/, '').replace(/alt="[^"]*"/, 'alt=""');
 
-  return ({ title, description, nav, main, side, bodyClass = '', share, extraCss = '', extraJs = '', fullWidth = false }) => `<!doctype html>
+  return ({ title, description, nav, main, side, bodyClass = '', share, extraCss = '', extraJs = '', fullWidth = false, noindex = false }) => `<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fbf7ec">
-  <meta name="description" content="${esc(description)}">
+  <meta name="description" content="${esc(description)}">${noindex ? `
+  <meta name="robots" content="noindex">` : ''}
   <title>${esc(title)}</title>${share ? shareTags({ description, ...share }) : ''}
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">${extraCss ? `\n  <link rel="stylesheet" href="${extraCss}">` : ''}
@@ -690,7 +691,7 @@ ${markdown(body).html}
 
 // 404：GitHub Pages 找不到页面时显示
 await write('404.html', page({
-  title: `这里只有海浪 · ${TAB_NAME}`, description: '页面不存在', nav: '', side,
+  title: `这里只有海浪 · ${TAB_NAME}`, description: '页面不存在', nav: '', side, noindex: true,
   main: `<div class="page-card empty-note">
   <h1 class="page-title">这里只有海浪</h1>
   <p>你要找的页面可能被浪卷走了。<a href="/">回到海边</a>，或者在上面搜一搜。</p>
