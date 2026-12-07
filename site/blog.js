@@ -3,6 +3,15 @@
 (() => {
   'use strict';
 
+  // ---------- 页脚年份：网站从 2026 年开始，跨年后自动显示「2026–今年」 ----------
+  {
+    const footer = document.querySelector('.footer-copy');
+    const year = new Date().getFullYear();
+    if (footer && year > 2026 && footer.firstChild?.nodeType === 3) {
+      footer.firstChild.nodeValue = footer.firstChild.nodeValue.replace('© 2026', `© 2026–${year}`);
+    }
+  }
+
   // ---------- 站内搜索（标题区和顶栏各有一个搜索框，共用同一份索引） ----------
   let index = null, loading = null;
   const load = () => loading || (loading = fetch('/search.json')

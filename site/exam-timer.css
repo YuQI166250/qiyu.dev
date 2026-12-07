@@ -247,6 +247,7 @@
 
 .custom-min-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; font-size: 13.5px; color: var(--muted); }
 .custom-min-row input { width: 70px; height: 36px; padding: 0 8px; text-align: center; font-variant-numeric: tabular-nums; }
+@media (max-width: 400px) { .custom-min-row { gap: 5px; } .custom-min-row input { width: 58px; } .custom-min-row .step-btn { min-width: 34px; padding: 0 6px; } }
 .step-btn {
   height: 36px; min-width: 38px; padding: 0 9px; border: 1px solid rgb(29 75 107 / .14); border-radius: 9px;
   background: rgb(255 255 255 / .68); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer;
