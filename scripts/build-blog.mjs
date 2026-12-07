@@ -27,6 +27,7 @@ import path from 'node:path';
 import { highlight } from './highlight.mjs';
 import { tex2mathml } from './tex2mathml.mjs';
 import { imageSize } from './image-size.mjs';
+import { EXTRA_TOOLS } from './tools-pages.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = path.join(ROOT, 'site');
@@ -76,6 +77,7 @@ const GISCUS = {
 };
 const GENERATED = ['posts', 'archives', 'categories', 'tags', 'tools', 'about']; // 每次重建前清空的目录
 
+const CLOCK_ICON = `<svg viewBox="0 0 48 48">             <circle cx="24" cy="26" r="16" fill="currentColor" fill-opacity=".1"/>             <circle cx="24" cy="26" r="16" fill="none" stroke="currentColor" stroke-width="2.2"/>             <path d="M20 6h8M24 6v4M36.5 13.5l2.5-2.5M24 17v9l6 3.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>           </svg>`;
 const TOOLS = [
   {
     slug: 'exam-timer',
@@ -85,7 +87,9 @@ const TOOLS = [
     date: '2026-12-06',
     summary: '刷真题与模考专用的安静考场屏：支持常用考试时长预设、开考与剩 15 分钟预警铃、做题分段打点复盘、到点自动转超时计时，以及防息屏的沉浸全屏模式。',
     tags: ['考场铃声', '分段打点', '沉浸全屏', '超时补时'],
+    cta: '进入考场',
   },
+  ...EXTRA_TOOLS,
 ];
 
 // ---------- 小工具 ----------
@@ -335,7 +339,7 @@ function shellFrom(index) {
   <meta name="robots" content="noindex">` : ''}
   <title>${esc(title)}</title>${share ? shareTags({ description, ...share }) : ''}
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css">${extraCss ? `\n  <link rel="stylesheet" href="${extraCss}">` : ''}
+  <link rel="stylesheet" href="/styles.css">${[extraCss].flat().filter(Boolean).map((href) => `\n  <link rel="stylesheet" href="${href}">`).join('')}
   <link rel="preload" href="/assets/fonts/title-font.woff" as="font" type="font/woff" crossorigin>
   <link rel="alternate" type="application/rss+xml" title="${SITE_NAME}" href="/feed.xml">
   <script src="/seaside-clock.js"></script>
@@ -495,13 +499,7 @@ await write('tools/index.html', page({
   <div class="tool-grid">
     ${TOOLS.map((t) => `<article class="tool-item">
       <a class="tool-item-link" href="${t.url}">
-        <span class="tool-item-icon" aria-hidden="true">
-          <svg viewBox="0 0 48 48">
-            <circle cx="24" cy="26" r="16" fill="currentColor" fill-opacity=".1"/>
-            <circle cx="24" cy="26" r="16" fill="none" stroke="currentColor" stroke-width="2.2"/>
-            <path d="M20 6h8M24 6v4M36.5 13.5l2.5-2.5M24 17v9l6 3.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </span>
+        <span class="tool-item-icon" aria-hidden="true">${t.icon || CLOCK_ICON}</span>
         <span class="tool-item-body">
           <span class="tool-item-head">
             <h2 class="tool-item-title">${esc(t.title)}</h2>
@@ -510,7 +508,7 @@ await write('tools/index.html', page({
           <span class="tool-item-desc">${esc(t.summary)}</span>
           <span class="tool-item-foot">
             <span class="tool-tags">${t.tags.map((tag) => `<i>${esc(tag)}</i>`).join('')}</span>
-            <span class="tool-cta">进入考场 <span aria-hidden="true">→</span></span>
+            <span class="tool-cta">${esc(t.cta)} <span aria-hidden="true">→</span></span>
           </span>
         </span>
       </a>
@@ -705,6 +703,22 @@ await write('404.html', page({
 </div>`,
 }));
 
+// 其他小工具：每个工具一页，只在本页加载自己的脚本和 tools-extra.css
+for (const t of EXTRA_TOOLS) {
+  await write(`tools/${t.slug}/index.html`, page({
+    title: `${t.title} · ${TAB_NAME}`, description: t.summary, nav: '/tools/', side: '', fullWidth: true, bodyClass: 'is-tool',
+    extraCss: ['/exam-timer.css', '/tools-extra.css'], extraJs: `/${t.slug}.js`,
+    share: { path: t.url, title: `${t.title} · ${SITE_NAME}` },
+    main: `<div class="exam-shell tool-shell" id="${t.slug}-app">
+  <nav class="tool-crumb" aria-label="面包屑">
+    <a href="/tools/">← 返回小工具</a>
+    <span class="tool-crumb-hint">${esc(t.hint)}</span>
+  </nav>
+  ${t.main}
+</div>`,
+  }));
+}
+
 // 站内搜索索引（包含文章与小工具）
 await write('search.json', JSON.stringify([
   ...TOOLS.map((t) => ({
@@ -746,7 +760,7 @@ const sitemapUrls = [
   { loc: '/archives/', lastmod: latest },
   { loc: '/categories/', lastmod: latest },
   { loc: '/tags/', lastmod: latest },
-  { loc: '/tools/', lastmod: TOOLS[0]?.date || latest },
+  { loc: '/tools/', lastmod: TOOLS.map((t) => t.date).sort().pop() || latest },
   ...TOOLS.map((t) => ({ loc: t.url, lastmod: t.date })),
   { loc: '/about/' },
 ];

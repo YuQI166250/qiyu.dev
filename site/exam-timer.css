@@ -3,7 +3,7 @@
 .blog.blog-wide { display: block; max-width: 860px; }
 
 /* ================= 小工具栏目列表（/tools/） ================= */
-.tool-grid { display: grid; gap: 18px; margin-top: 22px; }
+.tool-grid { display: grid; gap: 18px; margin-top: 22px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
 .tool-item {
   border: 1px solid rgb(29 75 107 / .1); border-radius: 16px;
   background: linear-gradient(145deg, rgb(255 255 255 / .75), rgb(214 236 247 / .26));
@@ -434,3 +434,6 @@ body.exam-immersive-open .site-header .time-switch { visibility: hidden; pointer
 /* 黄昏：输入框聚焦光圈和 ±5 按钮悬停底色换成暖色（原来沿用白天的蓝） */
 :root[data-time="dusk"] :is(.setup-subject-input, .custom-min-row input, .setup-select):focus { box-shadow: 0 0 0 3px rgb(173 79 44 / .16); }
 :root[data-time="dusk"] .step-btn:hover { background: rgb(252 214 190 / .5); }
+
+/* 工具多了：栏目页简介最多显示 3 行，完整介绍在各工具页 */
+.tool-item-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }

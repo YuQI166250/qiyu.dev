@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf7ec">
+  <meta name="description" content="用浏览器自带的加密级随机数生成高强度密码或好记的口令，可选长度和字符类型，自动避开容易看错的字符，并估算强度。全程在本地生成，不会上传。">
+  <title>密码生成器 · QIYU</title>
+  <link rel="canonical" href="https://qiyu.dev/tools/password/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="QIYU的海边小世界">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:title" content="密码生成器 · QIYU的海边小世界">
+  <meta property="og:description" content="用浏览器自带的加密级随机数生成高强度密码或好记的口令，可选长度和字符类型，自动避开容易看错的字符，并估算强度。全程在本地生成，不会上传。">
+  <meta property="og:url" content="https://qiyu.dev/tools/password/">
+  <meta property="og:image" content="https://qiyu.dev/assets/share/qiyu-share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/exam-timer.css">
+  <link rel="stylesheet" href="/tools-extra.css">
+  <link rel="preload" href="/assets/fonts/title-font.woff" as="font" type="font/woff" crossorigin>
+  <link rel="alternate" type="application/rss+xml" title="QIYU的海边小世界" href="/feed.xml">
+  <script src="/seaside-clock.js"></script>
+  <script src="/ambience.js" defer></script>
+  <script src="/seaside-time.js" defer></script>
+  <script src="/season.js" defer></script>
+  <script src="/blog.js" defer></script>
+  <script src="/password.js" defer></script>
+</head>
+<body class="is-tool">
+  <a class="skip-link" href="#main">跳到正文</a>
+
+  <header class="site-header shell">
+    <a class="wordmark" href="/" aria-label="qiyu.dev · 返回首页">qiyu<span>.dev</span></a>
+    <div class="header-tools">
+    <!-- 海边的时间：默认自动跟随本地时间，也可以手动选白天、黄昏、夜晚；海景和页面色调一起慢慢过渡。脚本不可用时保持隐藏，停在白天 -->
+    <div class="time-switch" role="group" aria-label="海边的时间" hidden>
+      <button type="button" data-time="day" aria-pressed="true" aria-label="白天">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.4"/><path d="M10 2.6v1.8M10 15.6v1.8M2.6 10h1.8M15.6 10h1.8M4.8 4.8l1.2 1.2M14 14l1.2 1.2M4.8 15.2 6 14M14 6l1.2-1.2"/></svg>
+      </button>
+      <button type="button" data-time="dusk" aria-pressed="false" aria-label="黄昏">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.6 13.6a4.4 4.4 0 0 1 8.8 0"/><path d="M2.4 13.6h15.2M5.4 16.6h9.2M10 4.4v1.8M4.4 7.4l1.2 1.1M15.6 7.4l-1.2 1.1"/></svg>
+      </button>
+      <button type="button" data-time="night" aria-pressed="false" aria-label="夜晚">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M14.8 12.6A6 6 0 0 1 7.4 5.2a6 6 0 1 0 7.4 7.4Z"/><path d="M14.6 3.4v2.2M13.5 4.5h2.2"/></svg>
+      </button>
+      <!-- 自动：跟着访客的本地时间换（时段表在 seaside-clock.js）；手动点了上面三个之一就停下，直到再点它 -->
+      <button type="button" data-mode="auto" aria-pressed="false" aria-label="自动（跟随本地时间）">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.2 8.4A6.4 6.4 0 1 0 15 13.8"/><path d="M16.6 5.2v3.4h-3.4M10 6.6V10l2.2 1.6"/></svg>
+      </button>
+    </div>
+    <!-- 海边声景：左下角的小播放器（默认静音，点开才下载声音；不支持 Web Audio 时保持隐藏）。
+         圆形的播放/暂停、「听听海」和随时间变化的「正在播放」、播放时跳动的小音柱；
+         旁边的小箭头可以把它收到屏幕左边，只露一条小把手，下次打开网站还记得 -->
+    <div class="sound-dock">
+      <button class="sound-toggle" type="button" aria-pressed="false" hidden>
+        <span class="sound-play" aria-hidden="true"><svg viewBox="0 0 20 20"><path class="sound-icon-play" d="M7.2 5.4v9.2l7.4-4.6Z"/><path class="sound-icon-pause" d="M6.6 5.4h2.4v9.2H6.6ZM11 5.4h2.4v9.2H11Z"/></svg></span>
+        <span class="sound-track">
+          <span class="sound-label">听听海</span>
+          <span class="sound-now" aria-hidden="true"><span class="sound-now-text"></span></span>
+        </span>
+        <span class="sound-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+      </button>
+      <button class="sound-stash" type="button" aria-expanded="true" aria-label="把「听听海」收到边上" title="收到边上" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.4 5.2 7.6 10l4.8 4.8"/></svg><span class="sound-stash-eq" aria-hidden="true"><i></i><i></i><i></i></span></button>
+    </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="intro hero is-compact">
+      <!-- blog:masthead -->
+      <div class="masthead">
+        <p class="masthead-title"><a href="/"><span class="title-en">QIYU</span><span class="title-zh">的海边小世界</span></a></p>
+        <p class="lead">保持热爱，奔赴山海。</p>
+        <!-- 站内搜索：第一次聚焦时才下载文章索引（search.json），结果在下方展开；由 blog.js 负责 -->
+        <form class="site-search" role="search" action="/archives/">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.6" cy="8.6" r="5.6"/><path d="m12.8 12.8 4.2 4.2"/></svg>
+          <input type="search" name="q" placeholder="搜索文章…" aria-label="搜索文章" autocomplete="off" spellcheck="false">
+          <div class="search-results" hidden></div>
+        </form>
+        <nav class="site-nav" aria-label="主导航">
+          <a href="/"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.4 9.2 10 3.6l6.6 5.6M5.4 8v8.4h3.4v-4.6h2.4v4.6h3.4V8"/></svg>首页</a>
+          <a href="/categories/"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.8 5.6c0-.9.7-1.6 1.6-1.6h3.4l1.6 2h6.2c.9 0 1.6.7 1.6 1.6v7c0 .9-.7 1.6-1.6 1.6H4.4c-.9 0-1.6-.7-1.6-1.6Z"/></svg>分类</a>
+          <a href="/tags/"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.2 3.2h6.2l7.4 7.4-6.2 6.2-7.4-7.4Z"/><circle cx="6.8" cy="6.8" r="1.2"/></svg>标签</a>
+          <a href="/archives/"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.4h14v3.2H3ZM4.4 7.6v8h11.2v-8M8.2 10.6h3.6"/></svg>归档</a>
+          <a href="/tools/" aria-current="page"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m12.9 7.1-1.9 3.9-3.9 1.9 1.9-3.9Z"/></svg>小工具</a>
+          <a href="/about/"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.2"/><path d="M3.8 17c.8-3.2 3.2-4.8 6.2-4.8s5.4 1.6 6.2 4.8"/></svg>关于</a>
+        </nav>
+      </div>
+      <!-- /blog:masthead -->
+      <!-- 矮一些的海景横幅：跟首页同一幅画，跟着时间变 -->
+      <figure class="panorama is-full" aria-hidden="true">
+        <picture>
+          <source media="(max-width: 640px), (max-aspect-ratio: 3/4)" data-srcset="/assets/hero/hero-seaside-mobile-crop.webp" width="665" height="887">
+          <img data-src="/assets/hero/hero-seaside-desktop-1200.webp"
+               data-srcset="/assets/hero/hero-seaside-desktop-1200.webp 1200w, /assets/hero/hero-seaside-desktop.webp 1774w"
+               sizes="(min-width: 1240px) 1260px, calc(100vw - 16px)"
+               width="1774" height="887" alt="">
+        </picture><script>(function (p) { if (window.seaClock) return seaClock.showDay(p); p.querySelectorAll("source, img").forEach(function (e) { if (e.dataset.srcset) e.srcset = e.dataset.srcset; if (e.dataset.src) e.src = e.dataset.src; }); })(document.currentScript.previousElementSibling);</script>
+        <noscript><picture>
+          <source media="(max-width: 640px), (max-aspect-ratio: 3/4)" srcset="/assets/hero/hero-seaside-mobile-crop.webp" width="665" height="887">
+          <img src="/assets/hero/hero-seaside-desktop-1200.webp"
+               srcset="/assets/hero/hero-seaside-desktop-1200.webp 1200w, /assets/hero/hero-seaside-desktop.webp 1774w"
+               sizes="(min-width: 1240px) 1260px, calc(100vw - 16px)"
+               width="1774" height="887" alt="">
+        </picture></noscript>
+      </figure>
+    </section>
+
+    <section class="blog blog-wide shell">
+      <div class="blog-main">
+<div class="exam-shell tool-shell" id="password-app">
+  <nav class="tool-crumb" aria-label="面包屑">
+    <a href="/tools/">← 返回小工具</a>
+    <span class="tool-crumb-hint">密码只在你的浏览器里生成，不会发送到任何地方</span>
+  </nav>
+  <section class="page-card exam-stage" aria-labelledby="pw-heading">
+    <h1 class="tool-title" id="pw-heading">密码生成器</h1>
+    <div class="preset-chips tool-tabs" role="group" aria-label="密码类型">
+      <button type="button" class="preset-chip is-active" data-kind="random">随机字符</button>
+      <button type="button" class="preset-chip" data-kind="words">好记口令</button>
+    </div>
+    <div class="pw-output-wrap">
+      <output class="pw-output" id="pw-output" aria-live="polite"></output>
+      <div class="pw-strength" id="pw-strength"><span class="pw-meter"><i id="pw-meter"></i></span><span id="pw-strength-text"></span></div>
+    </div>
+    <div class="exam-controls">
+      <button type="button" class="exam-btn exam-btn-primary" id="pw-copy">复制</button>
+      <button type="button" class="exam-btn exam-btn-lap" id="pw-new">换一个</button>
+    </div>
+    <div class="exam-setup">
+      <div class="setup-row">
+        <label class="setup-label" for="pw-length"><span id="pw-length-label">长度</span>：<strong id="pw-length-value">16</strong></label>
+        <input type="range" id="pw-length" class="tool-range" min="8" max="64" value="16">
+      </div>
+      <div class="pw-options" id="pw-options">
+        <label class="tool-check-inline"><input type="checkbox" id="pw-upper" checked> 大写字母</label>
+        <label class="tool-check-inline"><input type="checkbox" id="pw-lower" checked> 小写字母</label>
+        <label class="tool-check-inline"><input type="checkbox" id="pw-digit" checked> 数字</label>
+        <label class="tool-check-inline"><input type="checkbox" id="pw-symbol" checked> 符号</label>
+        <label class="tool-check-inline"><input type="checkbox" id="pw-clear" checked> 避开 0 O l 1 I 等易混字符</label>
+      </div>
+    </div>
+  </section>
+</div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <!-- 页脚海浪：两层半透明水彩浪以不同速度缓缓流动（浪形宽两倍、左右两半相同，循环时没有接缝），向下渐渐淡回纸面；
+         帆船在前层浪上摇着慢慢漂，浪尖偶尔闪一点光，海鸥不时飞过。开启「减少动态效果」时全部静止 -->
+    <div class="footer-sea" aria-hidden="true">
+      <img class="decor footer-gull" src="/assets/decor/seagull.png" width="143" height="82" alt="" loading="lazy" decoding="async">
+      <svg class="footer-wave footer-wave-back" viewBox="0 0 2880 110" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="wave-back" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#cfe7f3" stop-opacity=".7"/>
+            <stop offset=".75" stop-color="#e3f1f6" stop-opacity="0"/>
+          </linearGradient>
+          <filter id="wash" x="-2%" y="-30%" width="104%" height="160%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.015 0.09" numOctaves="2" seed="4"/>
+            <feDisplacementMap in="SourceGraphic" scale="6"/>
+          </filter>
+        </defs>
+        <path d="M0 40 C 100.8 40 139.2 16 240 16 C 340.8 16 379.2 40 480 40 C 580.8 40 619.2 16 720 16 C 820.8 16 859.2 40 960 40 C 1060.8 40 1099.2 16 1200 16 C 1300.8 16 1339.2 40 1440 40 C 1540.8 40 1579.2 16 1680 16 C 1780.8 16 1819.2 40 1920 40 C 2020.8 40 2059.2 16 2160 16 C 2260.8 16 2299.2 40 2400 40 C 2500.8 40 2539.2 16 2640 16 C 2740.8 16 2779.2 40 2880 40 V110 H0Z" fill="url(#wave-back)" filter="url(#wash)"/>
+        <path d="M0 40 C 100.8 40 139.2 16 240 16 C 340.8 16 379.2 40 480 40 C 580.8 40 619.2 16 720 16 C 820.8 16 859.2 40 960 40 C 1060.8 40 1099.2 16 1200 16 C 1300.8 16 1339.2 40 1440 40 C 1540.8 40 1579.2 16 1680 16 C 1780.8 16 1819.2 40 1920 40 C 2020.8 40 2059.2 16 2160 16 C 2260.8 16 2299.2 40 2400 40 C 2500.8 40 2539.2 16 2640 16 C 2740.8 16 2779.2 40 2880 40" fill="none" stroke="#1f6fa8" stroke-opacity=".12" stroke-width="1.2" filter="url(#wash)"/>
+      </svg>
+      <img class="decor decor-boat" src="/assets/decor/sailboat.png" width="107" height="164" alt="" loading="lazy" decoding="async">
+      <svg class="footer-wave footer-wave-front" viewBox="0 0 2880 110" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="wave-front" x1="0" y1="0" x2="0" y2="1">
+            <stop offset=".2" stop-color="#b9dcee" stop-opacity=".8"/>
+            <stop offset=".9" stop-color="#e3f1f6" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <path d="M0 26 C 75.6 26 104.4 56 180 56 C 255.6 56 284.4 26 360 26 C 435.6 26 464.4 56 540 56 C 615.6 56 644.4 26 720 26 C 795.6 26 824.4 56 900 56 C 975.6 56 1004.4 26 1080 26 C 1155.6 26 1184.4 56 1260 56 C 1335.6 56 1364.4 26 1440 26 C 1515.6 26 1544.4 56 1620 56 C 1695.6 56 1724.4 26 1800 26 C 1875.6 26 1904.4 56 1980 56 C 2055.6 56 2084.4 26 2160 26 C 2235.6 26 2264.4 56 2340 56 C 2415.6 56 2444.4 26 2520 26 C 2595.6 26 2624.4 56 2700 56 C 2775.6 56 2804.4 26 2880 26 V110 H0Z" fill="url(#wave-front)" filter="url(#wash)"/>
+        <path d="M0 26 C 75.6 26 104.4 56 180 56 C 255.6 56 284.4 26 360 26 C 435.6 26 464.4 56 540 56 C 615.6 56 644.4 26 720 26 C 795.6 26 824.4 56 900 56 C 975.6 56 1004.4 26 1080 26 C 1155.6 26 1184.4 56 1260 56 C 1335.6 56 1364.4 26 1440 26 C 1515.6 26 1544.4 56 1620 56 C 1695.6 56 1724.4 26 1800 26 C 1875.6 26 1904.4 56 1980 56 C 2055.6 56 2084.4 26 2160 26 C 2235.6 26 2264.4 56 2340 56 C 2415.6 56 2444.4 26 2520 26 C 2595.6 26 2624.4 56 2700 56 C 2775.6 56 2804.4 26 2880 26" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="2.2" stroke-linecap="round" filter="url(#wash)"/>
+        <path d="M0 26 C 75.6 26 104.4 56 180 56 C 255.6 56 284.4 26 360 26 C 435.6 26 464.4 56 540 56 C 615.6 56 644.4 26 720 26 C 795.6 26 824.4 56 900 56 C 975.6 56 1004.4 26 1080 26 C 1155.6 26 1184.4 56 1260 56 C 1335.6 56 1364.4 26 1440 26 C 1515.6 26 1544.4 56 1620 56 C 1695.6 56 1724.4 26 1800 26 C 1875.6 26 1904.4 56 1980 56 C 2055.6 56 2084.4 26 2160 26 C 2235.6 26 2264.4 56 2340 56 C 2415.6 56 2444.4 26 2520 26 C 2595.6 26 2624.4 56 2700 56 C 2775.6 56 2804.4 26 2880 26" fill="none" stroke="#1f6fa8" stroke-opacity=".18" stroke-width="1.2" transform="translate(0 1.6)" filter="url(#wash)"/>
+      </svg>
+      <span class="glint" style="--x: 18%; --y: 44px; --d: 0s"></span>
+      <span class="glint" style="--x: 37%; --y: 52px; --d: 1.4s"></span>
+      <span class="glint" style="--x: 58%; --y: 40px; --d: 2.6s"></span>
+      <span class="glint" style="--x: 76%; --y: 50px; --d: .8s"></span>
+      <span class="glint" style="--x: 91%; --y: 43px; --d: 2s"></span>
+    </div>
+    <div class="footer-inner shell">
+      <p class="footer-copy">© 2026 QIYU的海边小世界 · qiyu.dev<span class="footer-rights"><span aria-hidden="true"> · </span>保留所有权利</span></p>
+    </div>
+  </footer>
+</body>
+</html>
