@@ -1019,6 +1019,23 @@
             }
           }
         }
+        // 手机上用系统分享面板：iPhone 可以直接「存储图像」进相册，比下载到「文件」好找
+        if (matchMedia('(pointer: coarse)').matches && typeof navigator.canShare === 'function') {
+          const file = new File([blob], filename, { type: 'image/png' });
+          if (navigator.canShare({ files: [file] })) {
+            try {
+              await navigator.share({ files: [file] });
+              flashBtn(saveImgBtn, '已打开分享', origin);
+              return;
+            } catch (err) {
+              if (err && err.name === 'AbortError') {
+                saveImgBtn.textContent = origin;
+                return;
+              }
+              // 其他失败（比如浏览器认为点击已过期）就退回普通下载
+            }
+          }
+        }
         downloadBlob(blob, filename);
         flashBtn(saveImgBtn, '已开始下载', origin);
       } catch {
