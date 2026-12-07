@@ -430,3 +430,7 @@ body.exam-immersive-open .site-header .time-switch { visibility: hidden; pointer
 @media (pointer: coarse) {
   .setup-subject-input, .custom-min-row input, .setup-select { font-size: 16px; }
 }
+
+/* 黄昏：输入框聚焦光圈和 ±5 按钮悬停底色换成暖色（原来沿用白天的蓝） */
+:root[data-time="dusk"] :is(.setup-subject-input, .custom-min-row input, .setup-select):focus { box-shadow: 0 0 0 3px rgb(173 79 44 / .16); }
+:root[data-time="dusk"] .step-btn:hover { background: rgb(252 214 190 / .5); }
