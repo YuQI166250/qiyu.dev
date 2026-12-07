@@ -41,7 +41,7 @@
    文字换成月白，晕染变成很淡的蓝紫光，像夜里的海面（具体的卡片、代码块等见文末「夜晚的深色模式」） */
 :root[data-time="dusk"] {
   --paper: #fbeee3; --ink: #3a3a5c; --muted: #6e6278; /* 次要文字对比度 ≥ 4.5（无障碍标准） */
-  --sea: #c4603e; --sun: #f2a64a;
+  --sea: #ad4f2c; --sun: #f2a64a; /* 原 #c4603e；加深一点，小字在米色底上对比度够 4.5 */
   --wash-sun: rgb(255 190 130 / .62); --wash-sea: rgb(206 184 238 / .55); --wash-leaf: rgb(250 184 184 / .5);
   --wave-back: #f3c9b4; --wave-front: #d7bde3;
 }

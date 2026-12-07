@@ -244,7 +244,7 @@
 }
 :root[data-time="dusk"] .preset-chip.is-active { box-shadow: 0 4px 12px rgb(196 96 62 / .25); }
 :root[data-time="night"] .preset-chip { background: rgb(18 28 56 / .72); border-color: rgb(170 190 255 / .16); }
-:root[data-time="night"] .preset-chip.is-active { background: #6f84e6; border-color: #8fa3ff; color: #fff; }
+:root[data-time="night"] .preset-chip.is-active { background: #5568cc; border-color: #8fa3ff; color: #fff; }
 
 .custom-min-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; font-size: 13.5px; color: var(--muted); }
 .custom-min-row input { width: 70px; height: 36px; padding: 0 8px; text-align: center; font-variant-numeric: tabular-nums; }
