@@ -423,3 +423,8 @@ body.exam-immersive-open .site-header .time-switch { visibility: hidden; pointer
   .blog.blog-wide { max-width: none; padding: 0; margin: 0; }
   .exam-summary { box-shadow: none !important; border: 1px solid #d8dde4 !important; }
 }
+
+/* 手机上输入框字号不小于 16px，避免 iPhone 聚焦时自动放大 */
+@media (pointer: coarse) {
+  .setup-subject-input, .custom-min-row input, .setup-select { font-size: 16px; }
+}
