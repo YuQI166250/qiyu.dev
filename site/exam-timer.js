@@ -142,8 +142,20 @@
         durationMin,
         warnMin,
         subject: String(raw.subject || '').slice(0, 40),
-        laps: Array.isArray(raw.laps) ? raw.laps : [],
+        accumulatedMs: Math.max(0, Number(raw.accumulatedMs) || 0),
+        runStartedAt: Number(raw.runStartedAt) || 0,
+        // 存档可能来自旧版本或被改坏：逐条整理，避免渲染时报错让整个计时器停住
+        laps: Array.isArray(raw.laps)
+          ? raw.laps.filter((l) => l && typeof l === 'object').map((l, i) => ({
+            name: String(l.name || `第 ${i + 1} 部分`).slice(0, 40),
+            splitMs: Math.max(0, Number(l.splitMs) || 0),
+            totalMs: Math.max(0, Number(l.totalMs) || 0),
+            overtime: Boolean(l.overtime),
+          }))
+          : [],
       };
+      // 正在计时却没有开始时间（存档损坏）：按暂停处理，不让时间乱跳
+      if (state.phase !== 'paused' && !state.runStartedAt) state.phase = 'paused';
     } catch {}
   }
 
