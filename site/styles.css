@@ -1357,6 +1357,9 @@ body::before {
   opacity: .55; transition: opacity .25s ease, color .25s, transform .3s ease;
 }
 .sound-stash[hidden] { display: none; }
+/* 按钮本身只有 26px，手指不好点：用透明的伪元素把点击范围扩到约 38×44（左边只扩一点，不抢旁边播放键） */
+.sound-stash { position: relative; }
+.sound-stash::after { content: ""; position: absolute; inset: -9px -9px -9px -3px; }
 .sound-dock:hover .sound-stash, .sound-stash:focus-visible { opacity: 1; }
 .sound-stash:hover { color: var(--ink); }
 @media (hover: none) { .sound-stash { opacity: .85; } }
