@@ -593,6 +593,10 @@ figure { margin: 0; }
 :root[data-time="night"] .site-header .wordmark span { color: #a9cdf0; }
 /* color 在 body 上就已算好，换了变量还要在这里重新取一次 */
 .site-header .wordmark, .intro.hero .masthead { color: var(--ink); }
+/* 站名压在柠檬叶上：垫一圈和标题一样的淡光晕，叶子再亮也看得清 */
+.site-header .wordmark { text-shadow: 0 0 2px rgb(251 247 236 / .9), 0 1px 10px rgb(251 247 236 / .85); }
+:root[data-time="dusk"] .site-header .wordmark { text-shadow: 0 0 2px rgb(252 243 232 / .9), 0 1px 10px rgb(252 243 232 / .85); }
+:root[data-time="night"] .site-header .wordmark { text-shadow: 0 0 2px rgb(14 24 52 / .7), 0 1px 10px rgb(14 24 52 / .6); }
 /* 首屏导航：压在海面和远山上，垫一条半透明的磨砂底条，文字用实色，任何时间都看得清 */
 .intro.hero .site-nav {
   width: fit-content; max-width: 100%; margin: 14px auto 0; padding: 4px 6px; border-radius: 999px;
