@@ -90,6 +90,8 @@
   const root = document.documentElement;
   root.dataset.time = initial;
   root.classList.add('time-instant', 'time-boot'); // time-boot：海景先藏着，等这个时间的插画下载好
+  const themeMeta = document.querySelector && document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) themeMeta.content = { dusk: '#fbeee3', night: '#111a33' }[initial] || '#fbf7ec';
   preload(`/assets/hero/hero-seaside-desktop-${initial}-1200.webp 1200w, /assets/hero/hero-seaside-desktop-${initial}.webp 1774w`,
     `/assets/hero/hero-seaside-mobile-${initial}.webp 665w`);
   // 万一后面的脚本没能运行，也不要让海景一直藏着

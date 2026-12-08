@@ -231,13 +231,7 @@
     timers.push(setTimeout(gull, rand(5, 12) * 1000));
   }
 
-  function gull() {
-    if (!ctx || ctx.state !== 'running' || !buffers) return;
-    // 夜里不叫；黄昏按比例偶尔叫一声。隔一阵再看看，时间换回白天后海鸥会回来
-    if (Math.random() >= timeMix.gullRate) {
-      timers.push(setTimeout(gull, rand(mix.gullGap[0], mix.gullGap[1]) * 1000));
-      return;
-    }
+  function cryOnce() {
     let i;
     do { i = Math.floor(Math.random() * GULLS.length); } while (i === lastGull && GULLS.length > 1);
     lastGull = i;
@@ -265,6 +259,17 @@
     pan.connect(buses.gulls);
     pan.connect(echo);
     src.start(t0, at, len);
+    return dur;
+  }
+
+  function gull() {
+    if (!ctx || ctx.state !== 'running' || !buffers) return;
+    // 夜里不叫；黄昏按比例偶尔叫一声。隔一阵再看看，时间换回白天后海鸥会回来
+    if (Math.random() >= timeMix.gullRate) {
+      timers.push(setTimeout(gull, rand(mix.gullGap[0], mix.gullGap[1]) * 1000));
+      return;
+    }
+    const dur = cryOnce();
     // 下一声从这一组结束后再算间隔
     timers.push(setTimeout(gull, (dur + rand(mix.gullGap[0], mix.gullGap[1])) * 1000));
   }
@@ -292,10 +297,18 @@
   }
 
   // 过渡期间每帧都会收到 seatime，这里最多每 150 毫秒跟一次
-  let timeTimer = 0;
+  let timeTimer = 0, lastClickCry = 0;
   if (figure) {
     figure.addEventListener('seatime', () => {
       if (!timeTimer) timeTimer = setTimeout(() => { timeTimer = 0; followTime(); }, 150);
+    });
+    // 点画里矮墙上的海鸥时：仅在用户已打开「听听海」且白天/黄昏时轻叫一声
+    figure.addEventListener('seagull-cry', () => {
+      if (!wanted || !ctx || ctx.state !== 'running' || !buffers || document.hidden || timeMix.gullRate <= 0) return;
+      const now = performance.now();
+      if (now - lastClickCry < 1500) return;
+      lastClickCry = now;
+      cryOnce();
     });
   }
 

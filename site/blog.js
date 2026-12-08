@@ -21,9 +21,16 @@
 
   const escape = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const mark = (text, words) => {
-    let html = escape(text);
-    for (const w of words) html = html.replace(new RegExp(escape(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), (m) => `<mark>${m}</mark>`);
-    return html;
+    if (!words.length) return escape(text);
+    const pattern = [...new Set(words)].sort((a, b) => b.length - a.length)
+      .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    const re = new RegExp(pattern, 'gi');
+    let out = '', last = 0;
+    for (const m of text.matchAll(re)) {
+      out += escape(text.slice(last, m.index)) + `<mark>${escape(m[0])}</mark>`;
+      last = m.index + m[0].length;
+    }
+    return out + escape(text.slice(last));
   };
   // 摘一小段包含关键词的正文；没有命中正文时用摘要
   const snippet = (post, words) => {

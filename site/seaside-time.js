@@ -19,7 +19,7 @@
     dusk: '水彩画：黄昏时分，柠檬藤架下的石砌露台，一只猫趴在矮墙上，天边的云被晚霞染成橘粉色，海湾里有帆船，山坡上立着白色灯塔。',
     night: '水彩画：星空下的海湾，柠檬藤架下的石砌露台，一只猫趴在矮墙上，海面泛着月色，灯塔和山坡上的小镇亮起了灯。',
   };
-  const THEME = { day: '#fbf7ec', dusk: '#fcf3e8', night: '#111a33' };
+  const THEME = { day: '#fbf7ec', dusk: '#fbeee3', night: '#111a33' };
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   const buttons = [...control.querySelectorAll('button[data-time]')];
   const autoButton = control.querySelector('button[data-mode="auto"]');
@@ -131,6 +131,7 @@
       if (wanted === time) { wanted = current; press(current); } // 图没下载下来：留在原来的时间，画面不变
       if (root.classList.contains('time-boot') || root.dataset.time !== current) { // 首屏就没下载下来：退回白天
         root.dataset.time = current;
+        if (themeMeta) themeMeta.content = THEME[current];
         root.classList.remove('time-instant');
         reveal();
       }

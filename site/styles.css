@@ -170,16 +170,16 @@ figure { margin: 0; }
 .wall-gull, .flying-gull { transition: filter var(--time-fade) ease-in-out; }
 :root[data-time="dusk"] .flying-gull { filter: sepia(.3) saturate(1.2) brightness(.97) hue-rotate(-8deg); }
 :root[data-time="night"] .flying-gull { filter: sepia(0) saturate(.55) brightness(.68) hue-rotate(0deg); }
-/* 隐藏彩蛋：画里晒太阳的猫。按钮完全透明，只在键盘聚焦时显示一圈柔和的虚线 */
-.cat-spot {
+/* 隐藏彩蛋：画里晒太阳的猫、矮墙海鸥、远处灯塔。按钮完全透明，只在键盘聚焦时显示一圈柔和的虚线 */
+.cat-spot, .gull-spot, .lighthouse-spot {
   position: absolute; z-index: 2;
   margin: 0; padding: 0; border: 0; border-radius: 45%;
   background: transparent; cursor: pointer;
   touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
-.cat-spot[hidden] { display: none; }
-.cat-spot:focus { outline: none; }
-.cat-spot:focus-visible { outline: 2px dashed rgb(255 253 247 / .9); outline-offset: 4px; }
+:is(.cat-spot, .gull-spot, .lighthouse-spot)[hidden] { display: none; }
+:is(.cat-spot, .gull-spot, .lighthouse-spot):focus { outline: none; }
+:is(.cat-spot, .gull-spot, .lighthouse-spot):focus-visible { outline: 2px dashed rgb(255 253 247 / .9); outline-offset: 4px; }
 .cat-says {
   position: absolute; z-index: 3; left: 0; top: 0; margin: 0;
   /* 没有边框和卡片：只是一团向四周化开的淡淡水彩光晕，周围的风景依然透得出来 */
@@ -200,6 +200,13 @@ figure { margin: 0; }
   transform: translate(-64%, -98%);
   filter: brightness(1) saturate(1) sepia(0) drop-shadow(1px 2px 1.5px rgb(110 85 50 / .28));
   pointer-events: none; user-select: none;
+}
+.wall-gull.is-hopping { animation: gull-hop .62s cubic-bezier(.3, .7, .3, 1); }
+@keyframes gull-hop {
+  0%, 100% { transform: translate(-64%, -98%); }
+  26% { transform: translate(-64%, -98%) translateY(-6px) rotate(-5deg); }
+  54% { transform: translate(-64%, -98%) translateY(-1px) rotate(3deg); }
+  78% { transform: translate(-64%, -98%) translateY(-3px) rotate(-2deg); }
 }
 :root[data-time="dusk"] .wall-gull { filter: brightness(.97) saturate(1.15) sepia(.3) drop-shadow(1px 2px 1.5px rgb(120 70 50 / .3)); }
 :root[data-time="night"] .wall-gull { filter: brightness(.66) saturate(.6) sepia(0) drop-shadow(1px 2px 1.5px rgb(20 30 60 / .3)); }

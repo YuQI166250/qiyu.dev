@@ -13,16 +13,19 @@
 
   // boat：画面里帆船所在的小方框（x0, y0, x1, y1）和摇晃支点（船底）
   // moon：夜景里月亮的中心和半径（含光晕，按图片比例）；云会漂，月亮不跟着漂。手机图裁掉了月亮。
+  // lighthouse：灯笼中心坐标（u, v）、画幅宽高比、是否启用（手机图裁掉了灯塔）。
   const SCENES = {
     desktop: {
       mask: 'assets/hero/hero-seaside-desktop-mask.png', horizon: 0.436, grid: [200, 100],
       boat: [0.645, 0.495, 0.69, 0.645], pivot: [0.666, 0.635],
       moon: [1238 / 1774, 129 / 887, 64 / 1774, 64 / 887],
+      lighthouse: [1433.4 / 1774, 281.0 / 887, 2.0, 1.0],
     },
     mobile: {
       mask: 'assets/hero/hero-seaside-mobile-crop-mask.png', horizon: 0.437, grid: [96, 128],
       boat: [0.698, 0.452, 0.755, 0.526], pivot: [0.726, 0.52],
       moon: [-1, -1, 0.01, 0.01],
+      lighthouse: [0, 0, 0.75, 0],
     },
   };
   // 海面上的光：lit 是水波迎光面的提亮，glint 是零星的闪光。白天偏白，黄昏偏暖，夜里是很淡的月白
@@ -40,7 +43,7 @@
   let scene = null, sceneKey = '';
   let W = 0, H = 0, cur, prev, waterMask, waveBytes;
   let running = false, visible = false, raf = 0, last = 0, acc = 0, time = 0, frameCount = 0;
-  let lastPointer = null;
+  let lastPointer = null, pulseUntil = 0;
   let layerSrc = { dusk: '', night: '' }; // 已经传进纹理的黄昏、夜晚图片地址
   let layerPending = { dusk: '', night: '' }; // 正在后台解码、还没传进纹理的地址
   let view = { scale: [1, 1], offset: [0, 0] };
@@ -59,12 +62,12 @@
     uniform sampler2D uImage, uDusk, uNight, uMask, uWave;
     uniform vec3 uWeights;   // 白天、黄昏、夜晚三幅画的比例
     uniform vec3 uLit, uGlint;
-    uniform vec4 uMoon;
+    uniform vec4 uMoon, uLighthouse;
     uniform vec2 uScale, uOffset;
     uniform vec2 uPx;        // 一个 CSS 像素对应的纹理坐标长度，让动效幅度在桌面和手机上一致
     uniform vec4 uBoat;
     uniform vec2 uPivot;
-    uniform float uTime, uHorizon;
+    uniform float uTime, uHorizon, uBeaconPulse;
 
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float noise(vec2 p) {
@@ -129,6 +132,58 @@
       color += uGlint * s;
       color *= 1.0 + 0.03 * swell * m;
 
+      // 远处山坡灯塔：轻柔的暖金色体积光雾与海湾波光（避免过曝刺眼）
+      float beaconOn = uWeights.z + uWeights.y * 0.26 + uBeaconPulse * (1.0 - uWeights.z * 0.55);
+      if (uLighthouse.w > 0.5 && beaconOn > 0.005) {
+        vec2 ld = vec2((uv.x - uLighthouse.x) * uLighthouse.z, uv.y - uLighthouse.y);
+        float lDist = length(ld);
+        float phi = t * 0.65 + 1.45;
+        float bx = cos(phi);
+        float bz = sin(phi);
+
+        vec2 bDir = normalize(vec2(bx >= 0.0 ? 1.0 : -1.0, -0.07));
+        float sideFade = smoothstep(0.05, 0.38, abs(bx));
+        float along = dot(ld, bDir) / mix(0.36, 1.0, abs(bx));
+        float perp = length(ld - bDir * max(dot(ld, bDir), 0.0));
+        float width = 0.012 + 0.105 * max(along, 0.0);
+        float k = perp / width;
+        float cone = exp(-k * k);
+        float coneCore = exp(-k * k * 3.2) * 0.35;
+        float reach = exp(-max(along, 0.0) * 1.45) * smoothstep(0.0, 0.022, along);
+
+        // 背面较轻的对称余光，保持旋转的连续感
+        float alongBack = dot(ld, -bDir) / mix(0.36, 1.0, abs(bx));
+        float perpBack = length(ld + bDir * max(dot(ld, -bDir), 0.0));
+        float wBack = 0.013 + 0.095 * max(alongBack, 0.0);
+        float kb = perpBack / wBack;
+        float backBeam = exp(-kb * kb) * exp(-max(alongBack, 0.0) * 2.2) * smoothstep(0.0, 0.022, alongBack) * 0.28;
+
+        float dirVis = mix(0.34, 1.0, smoothstep(-0.65, 0.45, bz));
+        float airMist = 0.78 + 0.34 * noise(uv * vec2(12.0, 18.0) + vec2(t * 0.02, -t * 0.01));
+        float skyScatter = mix(0.35, 1.0, smoothstep(0.0, 0.55, layers.b));
+        float cloudCatch = 0.84 + 0.32 * dot(color, vec3(0.3, 0.4, 0.3));
+        float beam = ((cone * 0.65 + coneCore) * reach + backBeam) * sideFade * dirVis * airMist * skyScatter * cloudCatch;
+
+        float bzPos = max(0.0, bz);
+        float flash = bzPos * bzPos * bzPos;
+        float pulseBoost = 1.0 + uBeaconPulse * 0.5;
+        float core = (exp(-lDist * lDist * 1400.0) * 0.13 + exp(-lDist * lDist * 220.0) * (0.07 + 0.10 * flash)) * pulseBoost;
+
+        vec3 warmLight = vec3(1.0, 0.85, 0.52);
+        vec3 coreLight = vec3(1.0, 0.90, 0.64);
+        float beamAmt = clamp(beam * 0.24 * beaconOn * pulseBoost, 0.0, 0.24);
+        color = mix(color, max(color, warmLight), beamAmt * 0.48) + warmLight * (beamAmt * 0.15 * (1.0 - color * 0.65));
+        color += coreLight * clamp(core * beaconOn, 0.0, 0.26) * (1.0 - color * 0.72);
+
+        float baySweep = smoothstep(-0.10, -0.68, bx) * smoothstep(-0.4, 0.6, bz);
+        float waterX = 0.78 + bx * 0.14;
+        float bxOff = (uv.x - waterX) / 0.095;
+        float byOff = (uv.y - 0.56) / 0.07;
+        float bayZone = exp(-(bxOff * bxOff + byOff * byOff));
+        float waveGlint = (0.35 + 0.85 * max(lit, 0.0) + 1.1 * s) * m;
+        color += vec3(1.0, 0.84, 0.50) * bayZone * baySweep * waveGlint * beaconOn * 0.32;
+      }
+
       gl_FragColor = vec4(color, 1.0);
     }`;
 
@@ -192,7 +247,7 @@
 
     uniforms = {};
     for (const name of ['uImage', 'uDusk', 'uNight', 'uMask', 'uWave', 'uWeights', 'uLit', 'uGlint', 'uMoon',
-      'uScale', 'uOffset', 'uPx', 'uBoat', 'uPivot', 'uTime', 'uHorizon']) {
+      'uLighthouse', 'uScale', 'uOffset', 'uPx', 'uBoat', 'uPivot', 'uTime', 'uHorizon', 'uBeaconPulse']) {
       uniforms[name] = gl.getUniformLocation(program, name);
     }
     gl.uniform1i(uniforms.uImage, 0);
@@ -294,6 +349,8 @@
     gl.uniform4fv(uniforms.uBoat, def.boat);
     gl.uniform2fv(uniforms.uPivot, def.pivot);
     gl.uniform4fv(uniforms.uMoon, def.moon);
+    gl.uniform4fv(uniforms.uLighthouse, def.lighthouse);
+    gl.uniform1f(uniforms.uBeaconPulse, 0);
     resize();
     goLive();
   }
@@ -453,6 +510,15 @@
 
   // ---------- 循环 ----------
   function render() {
+    let pulse = 0;
+    if (pulseUntil) {
+      const left = pulseUntil - performance.now();
+      if (left > 0) {
+        const p = 1 - left / 1700;
+        pulse = Math.pow(Math.sin(p * Math.PI * 2), 2) * (1 - p * 0.25);
+      } else pulseUntil = 0;
+    }
+    gl.uniform1f(uniforms.uBeaconPulse, pulse);
     gl.uniform1f(uniforms.uTime, time);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
@@ -504,6 +570,10 @@
 
     document.addEventListener('visibilitychange', update);
     figure.addEventListener('seatime', onSeaTime);
+    figure.addEventListener('lighthouse-pulse', () => {
+      pulseUntil = performance.now() + 1700;
+      if (!running && scene && !gl.isContextLost()) render();
+    });
     window.addEventListener('pagehide', stop);
     window.addEventListener('pageshow', update);
 
