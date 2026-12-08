@@ -9,7 +9,7 @@
   // 午夜到第一个时段之前沿用最后一段（夜晚）。
   const HOURS = [
     ['06:00', 'day'],
-    ['17:30', 'dusk'],
+    ['16:00', 'dusk'],
     ['19:30', 'night'],
   ];
   const TIMES = ['day', 'dusk', 'night'];
