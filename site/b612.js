@@ -90,7 +90,7 @@
   const hintEl = document.createElement('p');
   hintEl.className = 'b612-hint';
   hintEl.setAttribute('aria-hidden', 'true');
-  hintEl.textContent = '✦ 轻点小王子与伙伴们，划夜空也有星屑';
+  hintEl.textContent = '✦ 点点星球伙伴，划动夜空也有星屑';
   figure.appendChild(hintEl);
   let hintTimer = 0, hintHideTimer = 0, hinted = false;
   function dismissHint() {
