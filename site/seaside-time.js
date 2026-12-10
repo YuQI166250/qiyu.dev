@@ -23,10 +23,13 @@
   const THEME = { day: '#fbf7ec', dusk: '#fbeee3', night: '#111a33', b612: '#0c1226' };
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   const buttons = [...control.querySelectorAll('button[data-time]')];
+  const b612Btn = buttons.find((b) => b.dataset.time === 'b612');
   const autoButton = control.querySelector('button[data-mode="auto"]');
   const clock = window.seaClock; // seaside-clock.js 没能运行时只有手动切换
+  const PREV_KEY = 'seaside-prev'; // 暂存进入 B-612 前的海边时段或 auto，方便再用星球按钮一键切回
   const root = document.documentElement;
   let mode = clock ? clock.mode : 'manual';
+  let lastSeaside = '';
 
   // ---------- 黄昏、夜晚、B-612 三层叠图 ----------
   const layers = {};
@@ -152,6 +155,11 @@
       b.setAttribute('aria-pressed', String(!auto && b.dataset.time === time));
       b.classList.toggle('is-current', b.dataset.time === time);
     }
+    if (b612Btn) {
+      const tip = time === 'b612' ? '回到海边小世界' : '前往 B-612（小王子星空）';
+      b612Btn.setAttribute('aria-label', tip);
+      b612Btn.title = tip;
+    }
     if (autoButton) autoButton.setAttribute('aria-pressed', String(auto));
   }
 
@@ -232,13 +240,52 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) follow(); });
   window.addEventListener('pageshow', (e) => { if (e.persisted) follow(); });
 
+  function saveSeasideOrigin(value) {
+    lastSeaside = value;
+    try { sessionStorage.setItem(PREV_KEY, value); } catch (err) { /* 隐私模式等忽略 */ }
+  }
+
+  function readSeasideOrigin() {
+    if (lastSeaside) return lastSeaside;
+    try {
+      const stored = sessionStorage.getItem(PREV_KEY);
+      if (stored === 'auto' || (TIMES.includes(stored) && stored !== 'b612')) return stored;
+    } catch (err) { /* 忽略 */ }
+    return '';
+  }
+
+  function toggleB612() {
+    if (wanted === 'b612') {
+      const target = readSeasideOrigin() || (clock ? 'auto' : 'day');
+      if (target === 'auto' && clock) {
+        remember('auto');
+        setMode('auto');
+        follow();
+        return;
+      }
+      const dest = TIMES.includes(target) && target !== 'b612' ? target : 'day';
+      if (clock) remember(dest);
+      setMode('manual');
+      go(dest);
+      return;
+    }
+    saveSeasideOrigin(mode === 'auto' ? 'auto' : wanted);
+    if (clock) remember('b612');
+    setMode('manual');
+    go('b612');
+  }
+
   for (const b of buttons) {
     b.title = b.getAttribute('aria-label');
-    b.addEventListener('click', () => {
-      if (clock) remember(b.dataset.time);
-      setMode('manual');
-      go(b.dataset.time);
-    });
+    if (b.dataset.time === 'b612') {
+      b.addEventListener('click', toggleB612);
+    } else {
+      b.addEventListener('click', () => {
+        if (clock) remember(b.dataset.time);
+        setMode('manual');
+        go(b.dataset.time);
+      });
+    }
   }
   if (autoButton && clock) {
     autoButton.title = autoButton.getAttribute('aria-label');
@@ -250,15 +297,19 @@
   } else if (autoButton) {
     autoButton.hidden = true;
   }
-  // 鼠标移到或聚焦到开关上时先在后台把另外两幅画下载好，点下去就能立刻开始过渡；B-612 在悬停它自己时才提前下载
+  // 鼠标移到或聚焦到开关上时先在后台把另外两幅画下载好；悬停星球按钮时预热即将切换过去的那一侧画面
   const warm = () => { for (const t of ['dusk', 'night']) load(t).catch(() => {}); };
   control.addEventListener('pointerenter', warm, { once: true });
   control.addEventListener('focusin', warm, { once: true });
-  const b612Btn = buttons.find((b) => b.dataset.time === 'b612');
   if (b612Btn) {
-    const warmB612 = () => load('b612').catch(() => {});
-    b612Btn.addEventListener('pointerenter', warmB612, { once: true });
-    b612Btn.addEventListener('focusin', warmB612, { once: true });
+    const warmToggleTarget = () => {
+      const next = wanted === 'b612'
+        ? (readSeasideOrigin() === 'auto' || !readSeasideOrigin() ? (clock ? clock.at() : 'day') : readSeasideOrigin())
+        : 'b612';
+      load(next).catch(() => {});
+    };
+    b612Btn.addEventListener('pointerenter', warmToggleTarget);
+    b612Btn.addEventListener('focusin', warmToggleTarget);
   }
 
   const api = { weights, mode, layers: { dusk: layers.dusk.img, night: layers.night.img, b612: layers.b612.img }, go };
