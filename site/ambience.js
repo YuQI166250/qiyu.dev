@@ -37,6 +37,7 @@
     day: { waves: 1, wavesTone: 20000, wind: 1, windTone: 20000, gulls: 1, gullRate: 1 },
     dusk: { waves: 1, wavesTone: 9000, wind: 0.75, windTone: 2400, gulls: 0.6, gullRate: 0.4 },
     night: { waves: 0.92, wavesTone: 5000, wind: 0.5, windTone: 1000, gulls: 0, gullRate: 0 },
+    b612: { waves: 0.42, wavesTone: 1600, wind: 0.72, windTone: 1400, gulls: 0, gullRate: 0 },
   };
   const TIME_GLIDE = 0.9; // 换时间时各层滑过去的时间常数（秒），约 3 倍时间到位
   const figure = document.querySelector('.panorama');
@@ -82,7 +83,7 @@
   }
 
   // 播放器上的「正在播放」：跟着海边的时间换一句；写两遍，播放时整行向左滚，接缝处看不出来
-  const NOW = { day: '海浪 · 海风 · 远处的海鸥', dusk: '黄昏的海浪 · 慢下来的晚风', night: '夜里只剩轻轻的浪声' };
+  const NOW = { day: '海浪 · 海风 · 远处的海鸥', dusk: '黄昏的海浪 · 慢下来的晚风', night: '夜里只剩轻轻的浪声', b612: '星夜里的晚风 · 遥远的光' };
   const nowText = button.querySelector('.sound-now-text');
   function setNow() {
     if (!nowText) return;
@@ -278,10 +279,10 @@
   function blend(w) {
     const out = {};
     for (const k of Object.keys(TIME_MIX.day)) {
-      const v = ['day', 'dusk', 'night'].map((t) => TIME_MIX[t][k]);
+      const v = ['day', 'dusk', 'night', 'b612'].map((t) => TIME_MIX[t][k]);
       out[k] = k.endsWith('Tone')
-        ? Math.exp(v.reduce((a, x, i) => a + Math.log(x) * w[i], 0))
-        : v.reduce((a, x, i) => a + x * w[i], 0);
+        ? Math.exp(v.reduce((a, x, i) => a + Math.log(x) * (w[i] || 0), 0))
+        : v.reduce((a, x, i) => a + x * (w[i] || 0), 0);
     }
     return out;
   }

@@ -11,15 +11,16 @@
   const control = document.querySelector('.time-switch');
   if (!figure || !img || !control) return;
 
-  const TIMES = ['day', 'dusk', 'night'];
+  const TIMES = ['day', 'dusk', 'night', 'b612'];
   const FADE = 2600; // 毫秒；与 styles.css 中的 --time-fade 一致
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const ALT = {
     day: img.alt,
     dusk: '水彩画：黄昏时分，柠檬藤架下的石砌露台，一只猫趴在矮墙上，天边的云被晚霞染成橘粉色，海湾里有帆船，山坡上立着白色灯塔。',
     night: '水彩画：星空下的海湾，柠檬藤架下的石砌露台，一只猫趴在矮墙上，海面泛着月色，灯塔和山坡上的小镇亮起了灯。',
+    b612: '水彩画：深邃的星夜云海之上，漂浮着温暖微光的小行星 B-612，小王子坐在椅子上望着远处的太阳，身旁是玻璃罩里的玫瑰，下方花草里有一只仰望的小狐狸。',
   };
-  const THEME = { day: '#fbf7ec', dusk: '#fbeee3', night: '#111a33' };
+  const THEME = { day: '#fbf7ec', dusk: '#fbeee3', night: '#111a33', b612: '#0c1226' };
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   const buttons = [...control.querySelectorAll('button[data-time]')];
   const autoButton = control.querySelector('button[data-mode="auto"]');
@@ -27,11 +28,11 @@
   const root = document.documentElement;
   let mode = clock ? clock.mode : 'manual';
 
-  // ---------- 黄昏、夜晚两层插画 ----------
+  // ---------- 黄昏、夜晚、B-612 三层叠图 ----------
   const layers = {};
-  for (const time of ['dusk', 'night']) {
+  for (const time of ['dusk', 'night', 'b612']) {
     const picture = document.createElement('picture');
-    picture.className = 'scene-layer';
+    picture.className = 'scene-layer' + (time === 'b612' ? ' scene-b612' : '');
     picture.setAttribute('aria-hidden', 'true');
     const source = document.createElement('source');
     source.media = '(max-width: 640px), (max-aspect-ratio: 3/4)'; // 与 index.html 里白天插画的 <source> 一致
@@ -46,8 +47,8 @@
     // 跨过手机断点时这一层也会换图，通知海面重新取纹理
     el.addEventListener('load', () => { if (el.style.opacity !== '') notify(); });
   }
-  // 夜晚叠在黄昏之上，两层都在白天插画之上、WebGL 画布之下
-  img.closest('picture').after(layers.dusk.picture, layers.night.picture);
+  // B-612 叠在夜晚之上，夜晚叠在黄昏之上，都在白天插画之上、WebGL 画布之下
+  img.closest('picture').after(layers.dusk.picture, layers.night.picture, layers.b612.picture);
 
   function load(time) {
     if (time === 'day') return clock && clock.ensureDay ? clock.ensureDay() : Promise.resolve(); // 夜里打开时白天插画可能还没下载
@@ -56,10 +57,12 @@
       layer.loading = new Promise((resolve, reject) => {
         const el = layer.img;
         el.onload = () => { el.onload = el.onerror = null; resolve(); };
-        el.onerror = () => { el.onload = el.onerror = null; reject(new Error('无法加载海景图片：' + time)); };
-        layer.source.srcset = `/assets/hero/hero-seaside-mobile-${time}.webp`;
-        el.srcset = `/assets/hero/hero-seaside-desktop-${time}-1200.webp 1200w, /assets/hero/hero-seaside-desktop-${time}.webp 1774w`;
-        el.src = `/assets/hero/hero-seaside-desktop-${time}-1200.webp`;
+        el.onerror = () => { el.onload = el.onerror = null; reject(new Error('无法加载场景图片：' + time)); };
+        const prefix = time === 'b612' ? 'hero-b612' : `hero-seaside`;
+        const suffix = time === 'b612' ? '' : `-${time}`;
+        layer.source.srcset = `/assets/hero/${prefix}-mobile${suffix}.webp`;
+        el.srcset = `/assets/hero/${prefix}-desktop${suffix}-1200.webp 1200w, /assets/hero/${prefix}-desktop${suffix}.webp 1774w`;
+        el.src = `/assets/hero/${prefix}-desktop${suffix}-1200.webp`;
         el.style.opacity = '0';
       })
         .then(() => layer.img.decode().catch(() => {}))
@@ -69,13 +72,17 @@
   }
 
   // ---------- 权重与过渡 ----------
-  // weights：白天、黄昏、夜晚各占多少，三者之和为 1。叠层透明度由它换算，保证画面就是三幅画的加权平均。
-  let weights = [1, 0, 0], current = 'day', wanted = 'day', anim = 0;
+  // weights：白天、黄昏、夜晚、B-612 各占多少，四者之和为 1。叠层透明度由它换算，保证画面就是四幅画的加权平均。
+  let weights = [1, 0, 0, 0], current = 'day', wanted = 'day', anim = 0;
 
   function apply(w) {
     weights = w;
-    const night = w[2];
-    const dusk = night < 0.999 ? w[1] / (1 - night) : 0;
+    const b612 = w[3] || 0;
+    const rem3 = 1 - b612;
+    const night = rem3 > 0.001 ? w[2] / rem3 : 0;
+    const rem2 = rem3 - w[2];
+    const dusk = rem2 > 0.001 ? w[1] / rem2 : 0;
+    layers.b612.img.style.opacity = layers.b612.loading ? b612.toFixed(4) : '0';
     layers.night.img.style.opacity = layers.night.loading ? night.toFixed(4) : '0';
     layers.dusk.img.style.opacity = layers.dusk.loading ? dusk.toFixed(4) : '0';
     notify();
@@ -164,7 +171,15 @@
   }
 
   function remember(value) {
-    try { sessionStorage.setItem(clock.KEY, value); } catch (err) { /* 存不下也没关系 */ }
+    try {
+      if (value === 'b612') {
+        localStorage.setItem(clock.WORLD_KEY, 'b612');
+        sessionStorage.removeItem(clock.KEY);
+      } else {
+        localStorage.removeItem(clock.WORLD_KEY);
+        sessionStorage.setItem(clock.KEY, value);
+      }
+    } catch (err) { /* 存不下也没关系 */ }
   }
 
   // 自动模式：到了下一个时段边界就慢慢换过去。页面在后台时不换，回到前台再换，访客能看到过渡；
@@ -197,12 +212,18 @@
   } else if (autoButton) {
     autoButton.hidden = true;
   }
-  // 鼠标移到或聚焦到开关上时先在后台把另外两幅画下载好，点下去就能立刻开始过渡
+  // 鼠标移到或聚焦到开关上时先在后台把另外两幅画下载好，点下去就能立刻开始过渡；B-612 在悬停它自己时才提前下载
   const warm = () => { for (const t of ['dusk', 'night']) load(t).catch(() => {}); };
   control.addEventListener('pointerenter', warm, { once: true });
   control.addEventListener('focusin', warm, { once: true });
+  const b612Btn = buttons.find((b) => b.dataset.time === 'b612');
+  if (b612Btn) {
+    const warmB612 = () => load('b612').catch(() => {});
+    b612Btn.addEventListener('pointerenter', warmB612, { once: true });
+    b612Btn.addEventListener('focusin', warmB612, { once: true });
+  }
 
-  const api = { weights, mode, layers: { dusk: layers.dusk.img, night: layers.night.img }, go };
+  const api = { weights, mode, layers: { dusk: layers.dusk.img, night: layers.night.img, b612: layers.b612.img }, go };
   window.seaTime = api;
   control.hidden = false;
 

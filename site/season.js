@@ -165,21 +165,30 @@
   }
 
   function frame(now) {
-    raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    const target = STRENGTH[timeNow()] || 0;
-    strength += (target - strength) * Math.min(1, dt * 0.8); // 换时间时一两秒内慢慢变浓或变淡
+    const cur = timeNow();
+    const target = STRENGTH[cur] || 0;
+    const rate = cur === 'b612' ? 1.8 : 0.8;
+    strength += (target - strength) * Math.min(1, dt * rate); // 换时间时一两秒内慢慢变浓或变淡
+    if (cur === 'b612' && strength < 0.005) {
+      strength = 0;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      running = false;
+      return;
+    }
+    raf = requestAnimationFrame(frame);
     const t = now / 1000;
     step(dt, t);
     draw(t);
   }
 
   function update() {
-    const run = visible && !document.hidden && !reduceMotion.matches;
+    const b612Done = timeNow() === 'b612' && strength < 0.005;
+    const run = visible && !document.hidden && !reduceMotion.matches && !b612Done;
     if (run && !running) { running = true; last = performance.now(); raf = requestAnimationFrame(frame); }
     else if (!run && running) { running = false; cancelAnimationFrame(raf); }
-    if (reduceMotion.matches) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (reduceMotion.matches || b612Done) ctx.clearRect(0, 0, canvas.width, canvas.height);
   }
 
   strength = STRENGTH[timeNow()] || 0;
@@ -198,4 +207,5 @@
   else { addEventListener('load', later, { once: true }); setTimeout(later, 4000); }
   document.addEventListener('visibilitychange', update);
   reduceMotion.addEventListener('change', update);
+  new MutationObserver(update).observe(document.documentElement, { attributes: true, attributeFilter: ['data-time'] });
 })();

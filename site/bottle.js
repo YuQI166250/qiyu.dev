@@ -40,8 +40,12 @@
     '今天风很软，适合什么都不做。我决定认真地什么都不做。',
     '有人问我海有多远。我说，走到听得见浪的地方就到了。',
     '把烦心事写在沙滩上就好，涨潮的时候，海会帮你收走。',
+    '我在黄昏的岸边坐了很久，听说在另一颗很小的星球上，挪一挪椅子就能看四十四次日落。',
+    '夜里抬头看海天交界处时，如果有一颗星星在轻轻发笑，说不定是我把灯塔的光借给了它。',
+    '信封背面本来画了一只装在盒子里的小羊，怕海水打湿，又替它多画了一层玻璃罩。',
+    '风从麦田那头吹过来的时候，连海浪看起来都会变成暖暖的金黄色。',
   ];
-  const SIGNS = ['—— 海边晒太阳的人', '—— 一个刚游完泳的人', '—— 露台上的某人', '—— 来自海的那一边', '—— 灯塔附近的邻居'];
+  const SIGNS = ['—— 海边晒太阳的人', '—— 一个刚游完泳的人', '—— 露台上的某人', '—— 来自海的那一边', '—— 灯塔附近的邻居', '—— 路过 B-612 的旅人', '—— 在看日落的人'];
 
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = (list, avoid) => {
@@ -52,7 +56,8 @@
 
   // ---------- 只在前台、海景可见时走的计时器 ----------
   let inView = false, timer = 0, due = 0, since = 0, next = null;
-  const awake = () => inView && !document.hidden;
+  const isB612 = () => document.documentElement.dataset.time === 'b612';
+  const awake = () => inView && !document.hidden && !isB612();
 
   function wait(ms, fn) {
     clearTimeout(timer); timer = 0;
@@ -190,6 +195,13 @@
 
   // ---------- 前台 / 后台、可见 / 不可见 ----------
   function update() {
+    if (isB612() && state !== 'idle') {
+      if (state.startsWith('reading') && letter.open) letter.close();
+      stopWaiting();
+      hide();
+      wait(rand(1, 3) * MIN, arrive);
+      return;
+    }
     if (awake()) { resume(); if (anim && anim.playState === 'paused') anim.play(); }
     else { pause(); if (anim && anim.playState === 'running') anim.pause(); }
   }
@@ -198,6 +210,7 @@
     update();
   }, { threshold: 0.3 }).observe(figure);
   document.addEventListener('visibilitychange', update);
+  new MutationObserver(update).observe(document.documentElement, { attributes: true, attributeFilter: ['data-time'] });
 
   // 窗口大小变了或跨过手机断点换了图：直接走完当前这段漂移，再按新的画框重新摆好
   let frame = 0;

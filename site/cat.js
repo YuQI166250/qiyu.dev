@@ -62,6 +62,14 @@
 
   function place() {
     if (!img.complete || !img.naturalWidth) return;
+    if (document.documentElement.dataset.time === 'b612') {
+      boxes.cat = boxes.gull = boxes.lighthouse = null;
+      setBox(spot, null);
+      if (gullSpot) setBox(gullSpot, null);
+      if (lighthouseSpot) setBox(lighthouseSpot, null);
+      if (active) hide();
+      return;
+    }
     const kind = img.currentSrc.includes('mobile') ? 'mobile' : 'desktop';
     const fw = figure.clientWidth, fh = figure.clientHeight;
     const iw = img.naturalWidth, ih = img.naturalHeight;
@@ -192,11 +200,12 @@
   if ('ResizeObserver' in window) new ResizeObserver(schedule).observe(figure);
   schedule();
 
-  // 换时间时，按钮的名字跟着换；正在说的话不改
+  // 换时间时，按钮的名字跟着换；正在说的话不改（切去 B-612 时重排按钮）
   const label = () => {
     const t = timeNow();
     spot.setAttribute('aria-label', CAT_LABELS[t]);
     if (lighthouseSpot) lighthouseSpot.setAttribute('aria-label', LIGHTHOUSE_LABELS[t]);
+    schedule();
   };
   new MutationObserver(label).observe(document.documentElement, { attributes: true, attributeFilter: ['data-time'] });
   label();

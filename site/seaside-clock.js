@@ -13,7 +13,8 @@
     ['19:30', 'night'],
   ];
   const TIMES = ['day', 'dusk', 'night'];
-  const KEY = 'seaside-time'; // 本次浏览中访客的选择：auto，或手动选的 day / dusk / night
+  const KEY = 'seaside-time'; // 本次浏览中访客的临时选择：auto，或手动选的 day / dusk / night
+  const WORLD_KEY = 'seaside-world'; // 跨会话保存的世界选择：'b612'，直到访客再切回海边
 
   const table = HOURS.map(([at, time]) => { const [h, m] = at.split(':').map(Number); return [h * 60 + m, time]; });
   const minuteOf = (d) => d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60 + d.getMilliseconds() / 60000;
@@ -33,10 +34,13 @@
     return ((next === undefined ? table[0][0] + 1440 : next) - now) * 60000;
   }
 
-  // 首屏：本次浏览中手动选过的时间 > 自动
-  let saved = null;
+  // 首屏：本次浏览临时选的时间 > 持久化的 B-612 世界 > 自动海边
+  let saved = null, world = null;
   try { saved = sessionStorage.getItem(KEY); } catch (err) { /* 隐私模式等：当作没选过 */ }
-  const manual = TIMES.includes(saved) ? saved : null;
+  try { world = localStorage.getItem(WORLD_KEY); } catch (err) { /* 无痕模式等：当作没存过 */ }
+  const manual = TIMES.includes(saved)
+    ? saved
+    : (saved === 'b612' || (!saved && world === 'b612') ? 'b612' : null);
   const initial = manual || at();
 
   // 白天插画是海景的底层（黄昏、夜晚两层叠在它上面），但不必总是先下载它：
@@ -66,7 +70,7 @@
     if (document.readyState === 'complete') later(); else addEventListener('load', later, { once: true });
   }
 
-  window.seaClock = { at, untilNext, KEY, mode: manual ? 'manual' : 'auto', initial, showDay, ensureDay };
+  window.seaClock = { at, untilNext, KEY, WORLD_KEY, mode: manual ? 'manual' : 'auto', initial, showDay, ensureDay };
 
   // 尽早开始下载首屏那个时间的插画（宽屏横图、窄屏或竖屏用手机竖图）
   const preload = (desktop, mobile) => {
@@ -91,9 +95,14 @@
   root.dataset.time = initial;
   root.classList.add('time-instant', 'time-boot'); // time-boot：海景先藏着，等这个时间的插画下载好
   const themeMeta = document.querySelector && document.querySelector('meta[name="theme-color"]');
-  if (themeMeta) themeMeta.content = { dusk: '#fbeee3', night: '#111a33' }[initial] || '#fbf7ec';
-  preload(`/assets/hero/hero-seaside-desktop-${initial}-1200.webp 1200w, /assets/hero/hero-seaside-desktop-${initial}.webp 1774w`,
-    `/assets/hero/hero-seaside-mobile-${initial}.webp 665w`);
+  if (themeMeta) themeMeta.content = { dusk: '#fbeee3', night: '#111a33', b612: '#0c1226' }[initial] || '#fbf7ec';
+  if (initial === 'b612') {
+    preload('/assets/hero/hero-b612-desktop-1200.webp 1200w, /assets/hero/hero-b612-desktop.webp 1774w',
+      '/assets/hero/hero-b612-mobile.webp 665w');
+  } else {
+    preload(`/assets/hero/hero-seaside-desktop-${initial}-1200.webp 1200w, /assets/hero/hero-seaside-desktop-${initial}.webp 1774w`,
+      `/assets/hero/hero-seaside-mobile-${initial}.webp 665w`);
+  }
   // 万一后面的脚本没能运行，也不要让海景一直藏着
   setTimeout(() => root.classList.remove('time-boot', 'time-instant'), 8000);
 })();

@@ -364,11 +364,20 @@
     update();
   }
 
+  let b612Weight = 0;
+
   function setWeights(w) {
-    gl.uniform3fv(uniforms.uWeights, w);
+    b612Weight = w[3] || 0;
+    const rem = 1 - b612Weight;
+    const sea = rem > 0.001 ? [w[0] / rem, w[1] / rem, w[2] / rem] : [0, 0, 1];
+    gl.uniform3fv(uniforms.uWeights, sea);
+    if (canvas) {
+      canvas.style.opacity = rem < 0.999 ? rem.toFixed(4) : '';
+      canvas.style.pointerEvents = b612Weight > 0.5 ? 'none' : '';
+    }
     for (const key of ['lit', 'glint']) {
       const sum = [0, 0, 0];
-      LIGHT[key].forEach((c, i) => { for (let k = 0; k < 3; k++) sum[k] += c[k] * c[3] * w[i]; });
+      LIGHT[key].forEach((c, i) => { for (let k = 0; k < 3; k++) sum[k] += c[k] * c[3] * sea[i]; });
       gl.uniform3fv(uniforms[key === 'lit' ? 'uLit' : 'uGlint'], sum);
     }
   }
@@ -386,7 +395,8 @@
       if (t.weights[k + 1] > 0 && !(usable && layerSrc[key] === el.currentSrc)) ready = false;
     });
     if (ready) setWeights(t.weights);
-    return ready;
+    else if (t.weights[3] >= 0.999) setWeights(t.weights);
+    return ready || t.weights[3] >= 0.999;
   }
 
   // 黄昏、夜晚的插画一下载好就在后台解码、传进纹理，好了再通知重画
@@ -410,7 +420,8 @@
     if (!canvas.classList.contains('is-live')) { goLive(); return; }
     // 新插画还在后台解码时先沿用上一组权重（只差几十毫秒），不必为此淡出画布
     syncTime();
-    if (!running) render();
+    update();
+    if (!running && b612Weight < 0.999) render();
   }
 
   // 与 <img> 的 object-fit: cover 和 object-position 完全对齐。
@@ -545,7 +556,7 @@
   }
 
   function update() {
-    const shouldRun = !!scene && visible && !document.hidden && !reduceMotion.matches && !gl.isContextLost();
+    const shouldRun = !!scene && visible && !document.hidden && !reduceMotion.matches && !gl.isContextLost() && b612Weight < 0.999;
     if (shouldRun && !running) {
       running = true;
       last = performance.now();
@@ -651,7 +662,7 @@
   }
 
   function fly() {
-    if (!visible || document.hidden || reduceMotion.matches) { schedule(4000); return; }
+    if (!visible || document.hidden || reduceMotion.matches || document.documentElement.dataset.time === 'b612') { schedule(4000); return; }
     const w = figure.clientWidth, h = figure.clientHeight;
     const mobile = img.currentSrc.includes('mobile');
     const size = mobile ? 22 : Math.max(26, Math.min(38, w * 0.032));
