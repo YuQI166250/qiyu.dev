@@ -31,14 +31,15 @@
   };
   const FADE_IN = 2.5, FADE_OUT = 1.2, FADE_RESUME = 0.6; // 换页接着放时只做很短的淡入
 
-  // 三个时间各自的声音：音量是乘在上面 mix 上的倍数，亮度是低通滤波的截止频率（Hz，越低越闷），
-  // gullRate 是海鸥出现的频繁程度（1 = 白天的间隔，0 = 不再叫）。过渡中按权重混合，频率按对数混合。
+  // 三个海边时间与 B-612 星空的声音配比：在 B-612 下彻底关掉海浪与海鸥，只留柔缓高空夜风与轻量合成星空微芒
   const TIME_MIX = {
-    day: { waves: 1, wavesTone: 20000, wind: 1, windTone: 20000, gulls: 1, gullRate: 1 },
-    dusk: { waves: 1, wavesTone: 9000, wind: 0.75, windTone: 2400, gulls: 0.6, gullRate: 0.4 },
-    night: { waves: 0.92, wavesTone: 5000, wind: 0.5, windTone: 1000, gulls: 0, gullRate: 0 },
-    b612: { waves: 0.42, wavesTone: 1600, wind: 0.72, windTone: 1400, gulls: 0, gullRate: 0 },
+    day: { waves: 1, wavesTone: 20000, wind: 1, windTone: 20000, gulls: 1, gullRate: 1, star: 0 },
+    dusk: { waves: 1, wavesTone: 9000, wind: 0.75, windTone: 2400, gulls: 0.6, gullRate: 0.4, star: 0 },
+    night: { waves: 0.92, wavesTone: 5000, wind: 0.5, windTone: 1000, gulls: 0, gullRate: 0, star: 0 },
+    b612: { waves: 0, wavesTone: 500, wind: 0.52, windTone: 680, gulls: 0, gullRate: 0, star: 1 },
   };
+  const STAR_NOTES = [369.99, 415.30, 466.16, 554.37, 622.25, 739.99, 830.61, 932.33]; // F# 大调五声音阶：温柔无冲突的童话星铃
+  const SPOT_NOTES = { prince: 466.16, rose: 622.25, fox: 554.37, plane: 739.99, sun: 830.61 };
   const TIME_GLIDE = 0.9; // 换时间时各层滑过去的时间常数（秒），约 3 倍时间到位
   const figure = document.querySelector('.panorama');
   let timeMix = TIME_MIX.day;
@@ -71,33 +72,46 @@
 
   const rand = (a, b) => a + Math.random() * (b - a);
 
+  const isB612 = () => document.documentElement.dataset.time === 'b612';
+  let uiState = 'off', syncStashText = () => {};
+
   function setUi(state) {
     // state: off | loading | waiting（换页后等一次点按） | on | error
+    uiState = state;
+    const b612 = isB612();
+    const noun = b612 ? '星空' : '海';
     button.dataset.state = state;
-    label.textContent = state === 'error' ? '暂时听不到' : '听听海';
+    label.textContent = state === 'error' ? '暂时听不到' : '听听' + noun;
     button.setAttribute('aria-pressed', String(state === 'on' || state === 'loading' || state === 'waiting'));
     button.setAttribute('aria-busy', String(state === 'loading'));
-    button.title = state === 'on' ? '关掉海边的声音' : state === 'error' ? '海的声音暂时没能载入，稍后再试'
-      : state === 'waiting' ? '点一下页面任意处，继续听海' : '打开海边的声音';
+    button.title = state === 'on' ? (b612 ? '关掉星夜里的声音' : '关掉海边的声音')
+      : state === 'error' ? (b612 ? '星夜的声音暂时没能载入，稍后再试' : '海的声音暂时没能载入，稍后再试')
+      : state === 'waiting' ? (b612 ? '点一下页面任意处，继续听星夜' : '点一下页面任意处，继续听海')
+      : (b612 ? '打开星夜里的风声' : '打开海边的声音');
+    hint.textContent = b612 ? '点一下页面，继续听星夜' : '点一下页面，继续听海';
     if (state !== 'waiting') hint.classList.remove('is-shown');
   }
 
-  // 播放器上的「正在播放」：跟着海边的时间换一句；写两遍，播放时整行向左滚，接缝处看不出来
-  const NOW = { day: '海浪 · 海风 · 远处的海鸥', dusk: '黄昏的海浪 · 慢下来的晚风', night: '夜里只剩轻轻的浪声', b612: '星夜里的晚风 · 遥远的光' };
+  // 播放器上的「正在播放」：跟着时间换一句；写两遍，播放时整行向左滚，接缝处看不出来
+  const NOW = { day: '海浪 · 海风 · 远处的海鸥', dusk: '黄昏的海浪 · 慢下来的晚风', night: '夜里只剩轻轻的浪声', b612: '星夜微风 · 遥远星光的轻响' };
   const nowText = button.querySelector('.sound-now-text');
   function setNow() {
     if (!nowText) return;
     const line = NOW[document.documentElement.dataset.time] || NOW.day;
     nowText.textContent = `${line}　　${line}　　`;
   }
-  setNow();
-  new MutationObserver(setNow).observe(document.documentElement, { attributes: true, attributeFilter: ['data-time'] });
 
   // 换页后等点按时的小提示，挂在按钮下方
   const hint = document.createElement('span');
   hint.className = 'sound-hint';
   hint.setAttribute('aria-hidden', 'true');
   hint.textContent = '点一下页面，继续听海';
+  setNow();
+  new MutationObserver(() => {
+    setNow();
+    setUi(uiState);
+    syncStashText();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-time'] });
   button.after(hint);
 
   async function loadBuffer(name) {
@@ -126,6 +140,8 @@
       buses[k] = ctx.createGain();
       buses[k].gain.value = mix[k] * timeMix[k];
     }
+    buses.star = ctx.createGain();
+    buses.star.gain.value = timeMix.star;
     // 随时间变化的低通：海浪一级；海风两级串联，坡度更陡，夜里能把鸟鸣压干净
     const lowpass = (hz) => {
       const f = ctx.createBiquadFilter();
@@ -136,6 +152,7 @@
     buses.waves.connect(tones.waves[0]).connect(master);
     buses.wind.connect(tones.wind[0]).connect(tones.wind[1]).connect(master);
     buses.gulls.connect(master);
+    buses.star.connect(master);
     // 海鸥的空间余响：叫声停下后还有一点在海湾上空散开的尾音，不会戛然而止
     echo = ctx.createConvolver();
     echo.buffer = airImpulse(2.8);
@@ -143,6 +160,26 @@
     echoTone.type = 'lowpass'; echoTone.frequency.value = 2400;
     echoGain.gain.value = 0.45;
     echo.connect(echoTone).connect(echoGain).connect(buses.gulls);
+    // B-612 专属：极轻的深空星尘混响 + 柔和的纯五度和弦呼吸底噪（仅随 buses.star 出现，绝无海浪声）
+    const starEcho = ctx.createConvolver();
+    starEcho.buffer = airImpulse(4.2);
+    const starEchoTone = lowpass(2600), starEchoGain = ctx.createGain();
+    starEchoGain.gain.value = 0.65;
+    starEcho.connect(starEchoTone).connect(starEchoGain).connect(buses.star);
+    const padTone = lowpass(520);
+    padTone.connect(buses.star);
+    for (const [freq, baseAmp, lfoHz] of [[185.0, 0.011, 0.055], [277.18, 0.007, 0.075], [369.99, 0.004, 0.04]]) {
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      const lfo = ctx.createOscillator(), lfoG = ctx.createGain();
+      osc.type = 'sine'; osc.frequency.value = freq;
+      g.gain.value = baseAmp;
+      lfo.type = 'sine'; lfo.frequency.value = lfoHz;
+      lfoG.gain.value = baseAmp * 0.48;
+      lfo.connect(lfoG).connect(g.gain);
+      osc.connect(g).connect(padTone);
+      osc.start(); lfo.start();
+    }
+    buses.starEcho = starEcho;
   }
 
   // 现场生成一段指数衰减的立体声噪声当作“空气”的冲激响应，不用额外下载
@@ -221,7 +258,7 @@
     layers = { nearGain, farGain, windGain, windPan };
   }
 
-  // 起伏和海鸥用定时器驱动；静音或页面隐藏时全部停掉，回来再重新排
+  // 起伏、海鸥与星空铃声用定时器驱动；静音或页面隐藏时全部停掉，回来再重新排
   function animate() {
     stopTimers();
     if (!layers) return;
@@ -230,6 +267,45 @@
     drift(layers.windGain.gain, 0.45, 1, [5, 11], 3.5);
     if (layers.windPan.pan) drift(layers.windPan.pan, -0.35, 0.35, [8, 16], 5);
     timers.push(setTimeout(gull, rand(5, 12) * 1000));
+    timers.push(setTimeout(starChime, rand(1.4, 3.2) * 1000));
+  }
+
+  function starPluck(freq, delay = 0, amp = rand(0.028, 0.048)) {
+    if (!ctx || !buses || !buses.starEcho) return;
+    const t0 = ctx.currentTime + 0.04 + delay;
+    const dur = rand(2.8, 4.4);
+    const osc = ctx.createOscillator(), over = ctx.createOscillator();
+    const g = ctx.createGain(), overG = ctx.createGain();
+    const pan = panner(rand(-0.68, 0.68));
+    osc.type = 'sine'; osc.frequency.setValueAtTime(freq, t0);
+    over.type = 'sine'; over.frequency.setValueAtTime(freq * 2, t0);
+    overG.gain.setValueAtTime(0.16, t0);
+    overG.gain.exponentialRampToValueAtTime(0.02, t0 + dur * 0.45);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(amp, t0 + 0.055);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g);
+    over.connect(overG).connect(g);
+    g.connect(pan);
+    pan.connect(buses.star);
+    pan.connect(buses.starEcho);
+    osc.start(t0); over.start(t0);
+    osc.stop(t0 + dur + 0.06); over.stop(t0 + dur + 0.06);
+  }
+
+  function starChime() {
+    if (!ctx || ctx.state !== 'running' || !buffers) return;
+    if (Math.random() >= timeMix.star) {
+      timers.push(setTimeout(starChime, rand(3, 6) * 1000));
+      return;
+    }
+    const base = STAR_NOTES[Math.floor(Math.random() * STAR_NOTES.length)];
+    starPluck(base, 0);
+    if (Math.random() < 0.36) {
+      const pair = STAR_NOTES[Math.floor(Math.random() * STAR_NOTES.length)];
+      starPluck(pair, rand(0.32, 0.58), rand(0.02, 0.036));
+    }
+    timers.push(setTimeout(starChime, rand(3.2, 6.8) * 1000));
   }
 
   function cryOnce() {
@@ -294,11 +370,12 @@
     if (!ctx || !buses) return; // 还没打开声音：只记下来，打开时直接用
     const t = ctx.currentTime;
     for (const k of ['waves', 'wind', 'gulls']) buses[k].gain.setTargetAtTime(mix[k] * timeMix[k], t, TIME_GLIDE);
+    if (buses.star) buses.star.gain.setTargetAtTime(timeMix.star, t, TIME_GLIDE);
     for (const k of ['waves', 'wind']) for (const f of tones[k]) f.frequency.setTargetAtTime(timeMix[k + 'Tone'], t, TIME_GLIDE);
   }
 
   // 过渡期间每帧都会收到 seatime，这里最多每 150 毫秒跟一次
-  let timeTimer = 0, lastClickCry = 0;
+  let timeTimer = 0, lastClickCry = 0, lastStarPluck = 0;
   if (figure) {
     figure.addEventListener('seatime', () => {
       if (!timeTimer) timeTimer = setTimeout(() => { timeTimer = 0; followTime(); }, 150);
@@ -310,6 +387,14 @@
       if (now - lastClickCry < 1500) return;
       lastClickCry = now;
       cryOnce();
+    });
+    // 点 B-612 彩蛋时：若开启了「听听星空」，随之拨亮一粒星铃余韵
+    figure.addEventListener('b612-chime', (e) => {
+      if (!wanted || !ctx || ctx.state !== 'running' || !buffers || document.hidden || timeMix.star <= 0.2) return;
+      const now = performance.now();
+      if (now - lastStarPluck < 450) return;
+      lastStarPluck = now;
+      starPluck(SPOT_NOTES[e.detail] || 554.37, 0, 0.042);
     });
   }
 
@@ -489,11 +574,16 @@
     dock.classList.toggle('is-moving', !!animate);
     if (animate) setTimeout(() => dock.classList.remove('is-moving'), 500);
     stash.setAttribute('aria-expanded', String(!on));
-    stash.setAttribute('aria-label', on ? '把「听听海」拿出来' : '把「听听海」收到边上');
-    stash.title = on ? '听听海' : '收到边上';
     button.tabIndex = on ? -1 : 0;
+    syncStashText();
   }
   if (stash) {
+    syncStashText = () => {
+      const on = dock.classList.contains('is-stashed');
+      const name = isB612() ? '听听星空' : '听听海';
+      stash.setAttribute('aria-label', on ? `把「${name}」拿出来` : `把「${name}」收到边上`);
+      stash.title = on ? name : '收到边上';
+    };
     let saved = false;
     try { saved = localStorage.getItem(DOCK_KEY) === 'stashed'; } catch (err) { /* 无痕模式等：不记 */ }
     setStashed(saved, false);

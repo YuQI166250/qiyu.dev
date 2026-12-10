@@ -73,15 +73,15 @@
   window.seaClock = { at, untilNext, KEY, WORLD_KEY, mode: manual ? 'manual' : 'auto', initial, showDay, ensureDay };
 
   // 尽早开始下载首屏那个时间的插画（宽屏横图、窄屏或竖屏用手机竖图）
-  const preload = (desktop, mobile) => {
-    for (const [media, srcset] of [
-      ['(min-width: 641px) and (min-aspect-ratio: 3/4)', desktop],
-      ['(max-width: 640px), (max-aspect-ratio: 3/4)', mobile],
+  const preload = (desktop, mobile, desktopSizes) => {
+    for (const [media, srcset, sizes] of [
+      ['(min-width: 641px) and (min-aspect-ratio: 3/4)', desktop, desktopSizes || '(min-width: 1240px) 1260px, calc(100vw - 16px)'],
+      ['(max-width: 640px), (max-aspect-ratio: 3/4)', mobile, '100vw'],
     ]) {
       const link = document.createElement('link');
       link.rel = 'preload'; link.as = 'image'; link.media = media;
       link.setAttribute('imagesrcset', srcset);
-      link.setAttribute('imagesizes', media.includes('min') ? '(min-width: 1240px) 1260px, calc(100vw - 16px)' : '100vw');
+      link.setAttribute('imagesizes', sizes);
       link.setAttribute('fetchpriority', 'high');
       document.head.appendChild(link);
     }
@@ -94,11 +94,12 @@
   const root = document.documentElement;
   root.dataset.time = initial;
   root.classList.add('time-instant', 'time-boot'); // time-boot：海景先藏着，等这个时间的插画下载好
+  if (initial === 'b612' && document.title) document.title = document.title.replace('海边小世界', '星空小世界');
   const themeMeta = document.querySelector && document.querySelector('meta[name="theme-color"]');
   if (themeMeta) themeMeta.content = { dusk: '#fbeee3', night: '#111a33', b612: '#0c1226' }[initial] || '#fbf7ec';
   if (initial === 'b612') {
     preload('/assets/hero/hero-b612-desktop-1200.webp 1200w, /assets/hero/hero-b612-desktop.webp 1774w',
-      '/assets/hero/hero-b612-mobile.webp 665w');
+      '/assets/hero/hero-b612-mobile.webp', '1800px');
   } else {
     preload(`/assets/hero/hero-seaside-desktop-${initial}-1200.webp 1200w, /assets/hero/hero-seaside-desktop-${initial}.webp 1774w`,
       `/assets/hero/hero-seaside-mobile-${initial}.webp 665w`);

@@ -107,3 +107,10 @@
 :root:is([data-time="night"], [data-time="b612"]) .tool-note[data-tone="error"] { color: #ff9a8a; }
 :root:is([data-time="night"], [data-time="b612"]) .tool-note[data-tone="ok"] { color: #9de09a; }
 .exam-btn:disabled { opacity: .5; cursor: default; transform: none; }
+
+/* B-612 小行星世界：输入框聚焦框与抽签/密码卡片改为暖金星光 */
+:root[data-time="b612"] :is(.tool-input, .tool-textarea):focus {
+  border-color: var(--sea); box-shadow: 0 0 0 3px rgb(239 197 106 / .2);
+}
+:root[data-time="b612"] :is(.pw-output, .pk-result) { background: rgb(255 224 148 / .07); }
+:root[data-time="b612"] .pk-item { background: linear-gradient(135deg, #c9993c, #f2cd7a); color: #161b2c; }

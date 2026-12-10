@@ -40,7 +40,7 @@ def collect():
         text = page.read_text(encoding='utf-8')
         for _, inner in TAG_RE.findall(text) + CLASS_RE.findall(text):
             chars.update(html.unescape(re.sub(r'<[^>]+>', '', inner)))
-    chars.update('QIYU的海边小世界')  # 顶栏里的网站名写在 blog.js 里
+    chars.update('QIYU的海边小世界星空小世界保持热爱奔赴星海')  # 顶栏与 B-612 模式切换后的标题用字写在 JS 里
     return ''.join(sorted(c for c in chars if not c.isspace() or c == ' '))
 
 

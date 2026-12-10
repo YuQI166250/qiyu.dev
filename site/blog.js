@@ -348,8 +348,9 @@
   if (hero) {
     const bar = document.createElement('div');
     bar.className = 'float-bar';
+    const zhTitle = document.documentElement.dataset.time === 'b612' ? '的星空小世界' : '的海边小世界';
     bar.innerHTML = `<div class="float-bar-inner shell">
-      <a class="float-bar-home" href="/">QIYU<span>的海边小世界</span></a>
+      <a class="float-bar-home" href="/">QIYU<span>${zhTitle}</span></a>
       <nav class="float-bar-nav" aria-label="顶栏导航"></nav>
     </div>
     <div class="float-bar-progress" aria-hidden="true"></div>`;

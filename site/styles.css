@@ -858,7 +858,7 @@ figure { margin: 0; }
 /* 晕染左右各伸出 12vw，在窗口边缘裁掉：不然手机上页面会被撑宽、整页缩小一点（clip 不影响 sticky） */
 main { overflow-x: clip; }
 .blog::before {
-  content: ""; position: absolute; z-index: -1; inset: -60px -12vw -40px; pointer-events: none;
+  content: ""; position: absolute; z-index: -1; inset: -60px calc(50% - 50vw) -40px; pointer-events: none;
   background:
     radial-gradient(32% 26% at 8% 12%, var(--wash-sea), transparent 72%),
     radial-gradient(30% 24% at 96% 28%, var(--wash-sun), transparent 72%),
@@ -872,7 +872,7 @@ main { overflow-x: clip; }
 /* ================= 夜晚的博客区：月光下的透亮感 =================
    晕染更清透（见上方夜晚的 --wash-*），背景里撒几颗很淡的星点，卡片带一点冷白的月光。白天、黄昏不受影响 */
 .blog::after {
-  content: ""; position: absolute; z-index: -1; inset: -60px -12vw -40px; pointer-events: none;
+  content: ""; position: absolute; z-index: -1; inset: -60px calc(50% - 50vw) -40px; pointer-events: none;
   background-image:
     radial-gradient(2.6px 2.6px at 6% 14%, rgb(200 214 255 / .9), transparent),
     radial-gradient(2px 2px at 18% 62%, rgb(214 200 255 / .75), transparent),
@@ -1364,11 +1364,12 @@ body::before {
 .sound-hint.is-shown { opacity: 1; transform: none; }
 :root:is([data-time="night"], [data-time="b612"]) .sound-hint { background: rgb(16 26 54 / .6); color: #e4e9f5; box-shadow: 0 4px 14px rgb(0 0 0 / .25); }
 @media (max-width: 640px) {
-  .sound-dock { left: 14px; bottom: 18px; gap: 4px; }
-  .site-header .sound-toggle { height: 44px; gap: 8px; padding-right: 12px; font-size: 13px; letter-spacing: .02em; }
-  .sound-play { width: 34px; height: 34px; }
-  .sound-now { width: 8em; }
-  .sound-hint { left: 14px; bottom: 72px; }
+  .sound-dock { left: 12px; bottom: 18px; gap: 4px; }
+  .site-header .sound-toggle { height: 42px; gap: 7px; padding-right: 11px; font-size: 13px; letter-spacing: .02em; }
+  .sound-play { width: 32px; height: 32px; }
+  .sound-now { width: 6.4em; }
+  .sound-hint { left: 12px; bottom: 70px; }
+  .intro.hero:not(.is-compact) .scroll-cue { left: calc(50% + 22px); }
 }
 /* 没在播放时不显示音柱（静止的三根像「···」）；滚过首屏后（子页面一开始就）播放器收成一个圆按钮，不挡正文和侧栏，
    鼠标移上去或用键盘选中时再展开；正在播放时音柱照样在圆按钮旁边跳 */
@@ -1529,7 +1530,7 @@ body::before {
 
 /* ================= B-612 小行星世界：星夜暖金微调 =================
    复用深空暗色排版骨架，把海蓝主强调调成星光暖金，并把页脚海浪变成云海微光。 */
-:root[data-time="b612"] .intro.hero { --veil: rgb(10 14 32 / .36); --halo: rgb(10 14 32 / .64); }
+:root[data-time="b612"] .intro.hero { --veil: rgb(8 12 28 / .26); --halo: rgb(10 14 32 / .64); }
 :root[data-time="b612"] .site-header .wordmark span,
 :root[data-time="b612"] .intro.hero .site-nav a::after { color: #ffe098; }
 :root[data-time="b612"] .intro.hero .site-nav a::after { background: #ffe098; }
@@ -1542,13 +1543,16 @@ body::before {
 }
 :root[data-time="b612"] .side-title svg, :root[data-time="b612"] .read-more { color: #f1c971; }
 :root[data-time="b612"] .profile-banner::after {
-  background-image:
-    radial-gradient(38% 66% at 88% 30%, rgb(255 224 148 / .28), transparent),
-    linear-gradient(160deg, rgb(120 148 228 / .45), rgb(210 175 235 / .34)),
-    url(assets/decor/profile-header-night.webp);
+  background-image: url(assets/decor/profile-header-b612.webp);
+  background-blend-mode: normal;
+  filter: none;
 }
 :root[data-time="b612"] .profile-avatar { border-color: #2c355b; box-shadow: 0 6px 18px rgb(0 0 0 / .42), 0 0 18px rgb(255 224 148 / .18); }
 :root[data-time="b612"] .prose h2::before { background: linear-gradient(#ffe098, #8ea8ec); }
+:root[data-time="b612"] .toc a.is-active, :root[data-time="b612"] :is(.prose blockquote) { border-left-color: rgb(239 197 106 / .55); }
+:root[data-time="b612"] :is(.post-end, .prose blockquote, .prose th, .post-nav a, .toc a.is-active, .toc-mobile) { background: rgb(255 224 148 / .08); }
+:root[data-time="b612"] .search-results mark { background: rgb(239 197 106 / .32); }
+:root[data-time="b612"] .float-bar .float-bar-search input:focus { border-color: rgb(239 197 106 / .58); box-shadow: 0 0 0 3px rgb(239 197 106 / .2); }
 :root[data-time="b612"] .back-top, :root[data-time="b612"] .sound-play {
   background: linear-gradient(135deg, #c9993c, #f2cd7a); color: #161b2c;
   box-shadow: 0 6px 18px rgb(239 197 106 / .32);
@@ -1556,14 +1560,49 @@ body::before {
 :root[data-time="b612"] .sound-eq i, :root[data-time="b612"] .sound-stash-eq i { background: #efc56a; }
 :root[data-time="b612"] .float-bar-progress { background: linear-gradient(90deg, #ffe29a, #8ea8ec); }
 :root[data-time="b612"] .side-recent li::before, :root[data-time="b612"] .side-list li::before { background: linear-gradient(#f2cd7a, #8ea8ec); }
+:root[data-time="b612"] .side-recent li::after, :root[data-time="b612"] .side-list li::after {
+  background: linear-gradient(90deg, rgb(255 224 148 / .18), rgb(142 168 236 / .08) 55%, transparent);
+}
 :root[data-time="b612"] .side-recent li:hover a, :root[data-time="b612"] .side-list li:hover a,
 :root[data-time="b612"] .side-recent li a::after, :root[data-time="b612"] .side-list li:hover span { color: #ffe098; }
-:root[data-time="b612"] .footer-wave-front path:nth-of-type(2) { stroke: #ffe6aa; stroke-opacity: .24; }
-:root[data-time="b612"] .footer-wave path[stroke="#1f6fa8"] { stroke: #9fb4ec; }
-:root[data-time="b612"] .glint { box-shadow: 0 0 9px 2px rgb(255 228 158 / .72); }
+:root[data-time="b612"] .footer-wave-back { filter: drop-shadow(0 -3px 10px rgb(118 148 228 / .12)); }
+:root[data-time="b612"] .footer-wave-front { filter: drop-shadow(0 -2px 10px rgb(255 224 148 / .14)); }
+:root[data-time="b612"] .footer-wave-back path:first-of-type { opacity: .62; }
+:root[data-time="b612"] .footer-wave-front path:nth-of-type(2) { stroke: #ffe6aa; stroke-opacity: .34; }
+:root[data-time="b612"] .footer-wave path[stroke="#1f6fa8"] { stroke: #f2cf7c; stroke-opacity: .22; }
+:root[data-time="b612"] .glint { box-shadow: 0 0 10px 2px rgb(255 228 158 / .82); }
 .panorama.is-full .scene-b612 img,
 .panorama .scene-b612 img { object-position: 50% 50%; }
-.intro.hero.is-compact .panorama.is-full .scene-b612 img { object-position: 50% 36%; }
+.intro.hero.is-compact .panorama.is-full .scene-b612 img { object-position: 50% 6%; }
+.intro.hero:not(.is-compact) .masthead { transition: padding var(--time-fade) ease-in-out; }
+.masthead-title .title-zh, .masthead .lead { transition: opacity .34s ease; }
+.masthead-title .title-zh.is-title-fading, .masthead .lead.is-title-fading { opacity: 0 !important; }
+@media (min-width: 641px) {
+  :root[data-time="b612"] .intro.hero:not(.is-compact) .masthead {
+    padding-top: 56px;
+    padding-bottom: calc(36vh + var(--overlap));
+  }
+}
+@media (max-width: 640px) {
+  :root[data-time="b612"] .intro.hero:not(.is-compact) .masthead { padding-top: calc(84px + 3vh); }
+  :root[data-time="b612"] .intro.hero.is-compact .panorama.is-full .scene-b612 img { object-position: 50% 22%; }
+}
+.b612-hint {
+  position: absolute; z-index: 2; left: 50%; bottom: calc(var(--overlap) + max(78px, calc(3vh + 54px)));
+  margin: 0; padding: 6px 15px; border-radius: 999px; white-space: nowrap; pointer-events: none;
+  transform: translate(-50%, 6px); opacity: 0;
+  background: rgb(12 18 38 / .58); border: 1px solid rgb(255 228 160 / .2);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  color: #ffeab3; font-size: 12.5px; letter-spacing: .06em;
+  transition: opacity .8s ease, transform .8s ease;
+}
+.b612-hint.is-shown { opacity: .92; transform: translate(-50%, 0); }
+@media (max-width: 640px) {
+  .b612-hint {
+    bottom: calc(var(--overlap) + max(80px, calc(3vh + 54px)));
+    font-size: 12px; padding: 5px 12px; max-width: calc(100vw - 32px); white-space: normal; text-align: center;
+  }
+}
 .footer .decor-boat { transition: filter var(--time-fade) ease-in-out, opacity var(--time-fade) ease-in-out; }
 :root[data-time="b612"] :is(.wall-gull, .flying-gull, .decor-boat, .footer-gull, .water-hint) {
   opacity: 0; visibility: hidden; pointer-events: none;

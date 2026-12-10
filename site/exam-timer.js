@@ -705,7 +705,7 @@
     ctx.textAlign = 'center';
     ctx.font = `400 12.5px ${SANS}`;
     ctx.fillStyle = pal.muted;
-    ctx.fillText('QIYU的海边小世界 · qiyu.dev', cx, H - 20);
+    ctx.fillText(document.documentElement.dataset.time === 'b612' ? 'QIYU的星空小世界 · qiyu.dev' : 'QIYU的海边小世界 · qiyu.dev', cx, H - 20);
 
     return new Promise((resolve, reject) => {
       canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('生成图片失败'))), 'image/png');

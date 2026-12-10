@@ -36,11 +36,11 @@
     picture.setAttribute('aria-hidden', 'true');
     const source = document.createElement('source');
     source.media = '(max-width: 640px), (max-aspect-ratio: 3/4)'; // 与 index.html 里白天插画的 <source> 一致
-    source.width = 665; source.height = 887;
+    source.width = time === 'b612' ? 864 : 665; source.height = time === 'b612' ? 1152 : 887;
     const el = document.createElement('img');
     el.alt = '';
     el.width = 1774; el.height = 887;
-    el.sizes = img.sizes;
+    el.sizes = time === 'b612' ? '(max-width: 640px) 100vw, 1800px' : img.sizes;
     el.decoding = 'async';
     picture.append(source, el);
     layers[time] = { picture, source, img: el, loading: null };
@@ -95,6 +95,42 @@
 
   const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
+  const BRAND = {
+    seaside: { zh: '的海边小世界', lead: '保持热爱，奔赴山海。', short: '海边小世界' },
+    b612: { zh: '的星空小世界', lead: '保持热爱，奔赴星海。', short: '星空小世界' },
+  };
+  let brandTimer = 0;
+
+  function applyBrand(time) {
+    const b = time === 'b612' ? BRAND.b612 : BRAND.seaside;
+    const fromShort = time === 'b612' ? BRAND.seaside.short : BRAND.b612.short;
+    for (const el of document.querySelectorAll('.masthead-title .title-zh, .float-bar-home span')) {
+      if (el.textContent !== b.zh) el.textContent = b.zh;
+    }
+    const lead = document.querySelector('.masthead .lead');
+    if (lead && lead.textContent !== b.lead) lead.textContent = b.lead;
+    const copy = document.querySelector('.footer-copy');
+    if (copy && copy.firstChild && copy.firstChild.nodeType === 3) {
+      copy.firstChild.nodeValue = copy.firstChild.nodeValue.replace(fromShort, b.short);
+    }
+    if (document.title.includes(fromShort)) document.title = document.title.replace(fromShort, b.short);
+  }
+
+  function syncBrand(time, instant) {
+    clearTimeout(brandTimer);
+    const els = document.querySelectorAll('.masthead-title .title-zh, .masthead .lead');
+    if (instant || reduceMotion.matches || !els.length) {
+      els.forEach((el) => el.classList.remove('is-title-fading'));
+      applyBrand(time);
+      return;
+    }
+    els.forEach((el) => el.classList.add('is-title-fading'));
+    brandTimer = setTimeout(() => {
+      applyBrand(time);
+      els.forEach((el) => el.classList.remove('is-title-fading'));
+    }, 340);
+  }
+
   function fadeTo(time, instant) {
     cancelAnimationFrame(anim);
     const from = weights.slice();
@@ -138,6 +174,7 @@
       if (wanted === time) { wanted = current; press(current); } // 图没下载下来：留在原来的时间，画面不变
       if (root.classList.contains('time-boot') || root.dataset.time !== current) { // 首屏就没下载下来：退回白天
         root.dataset.time = current;
+        syncBrand(current, true);
         if (themeMeta) themeMeta.content = THEME[current];
         root.classList.remove('time-instant');
         reveal();
@@ -155,6 +192,7 @@
     root.dataset.time = time;
     if (instant) root.classList.add('time-instant');
     img.alt = ALT[time];
+    syncBrand(time, instant);
     if (themeMeta) themeMeta.content = THEME[time];
     fadeTo(time, instant);
     if (instant) requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('time-instant')));
@@ -229,6 +267,8 @@
 
   // 首屏的时间由 seaside-clock.js 决定（自动，或本次浏览中手动选过的）
   press('day');
+  syncBrand(clock ? clock.initial : 'day', true);
   if (clock && clock.initial !== 'day') go(clock.initial, 'boot');
+  document.addEventListener('DOMContentLoaded', () => syncBrand(wanted, true));
   follow();
 })();

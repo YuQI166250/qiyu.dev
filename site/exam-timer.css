@@ -437,3 +437,39 @@ body.exam-immersive-open .site-header .time-switch { visibility: hidden; pointer
 
 /* 工具多了：栏目页简介最多显示 3 行，完整介绍在各工具页 */
 .tool-item-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+
+/* B-612 小行星世界：将工具页与专注计时器主色从冷蓝统一成星光暖金 */
+:root[data-time="b612"] .tool-item {
+  border-color: rgb(255 224 148 / .14);
+  background: linear-gradient(145deg, rgb(24 34 66 / .82), rgb(16 24 48 / .72));
+}
+:root[data-time="b612"] .tool-item:hover {
+  border-color: rgb(239 197 106 / .36);
+  box-shadow: 0 14px 32px rgb(2 5 16 / .42);
+}
+:root[data-time="b612"] .tool-item-icon,
+:root[data-time="b612"] .tool-badge { background: rgb(239 197 106 / .16); }
+:root[data-time="b612"] .exam-stage:not([data-tone]):not([data-mode="short"]):not([data-mode="long"]) .exam-progress-bar {
+  background: linear-gradient(90deg, #c9993c, #f2cd7a);
+}
+:root[data-time="b612"] .exam-setup,
+:root[data-time="b612"] .lap-row,
+:root[data-time="b612"] .metric-box { background: rgb(255 224 148 / .07); }
+:root[data-time="b612"] .preset-chip.is-active {
+  background: linear-gradient(135deg, #c9993c, #f2cd7a);
+  border-color: #f2cd7a; color: #161b2c;
+  box-shadow: 0 4px 12px rgb(239 197 106 / .28);
+}
+:root[data-time="b612"] .exam-btn-primary {
+  background: linear-gradient(135deg, #c9993c, #f2cd7a);
+  color: #161b2c; box-shadow: 0 8px 22px rgb(239 197 106 / .3);
+}
+:root[data-time="b612"] .exam-btn-lap {
+  border-color: rgb(239 197 106 / .34); background: rgb(239 197 106 / .14); color: var(--sea);
+}
+:root[data-time="b612"] .exam-status { background: rgb(239 197 106 / .16); color: var(--sea); }
+:root[data-time="b612"] :is(.step-btn, .preset-chip):hover { border-color: rgb(239 197 106 / .36); background: rgb(239 197 106 / .14); }
+:root[data-time="b612"] .exam-icon-btn:hover { background: rgb(239 197 106 / .16); }
+:root[data-time="b612"] :is(.setup-subject-input, .custom-min-row input, .setup-select, .bd-name-input):focus {
+  border-color: var(--sea); box-shadow: 0 0 0 3px rgb(239 197 106 / .2);
+}
