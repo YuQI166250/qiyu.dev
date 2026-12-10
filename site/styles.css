@@ -1573,10 +1573,15 @@ body::before {
 :root[data-time="b612"] .glint { box-shadow: 0 0 10px 2px rgb(255 228 158 / .82); }
 .panorama.is-full .scene-b612 img,
 .panorama .scene-b612 img { object-position: 50% 50%; }
-.intro.hero.is-compact .panorama.is-full .scene-b612 img { object-position: 50% 6%; }
+.intro.hero.is-compact .panorama.is-full .scene-b612 img { object-position: 50% 24%; }
 .intro.hero:not(.is-compact) .masthead { transition: padding var(--time-fade) ease-in-out; }
 .masthead-title .title-zh, .masthead .lead { transition: opacity .34s ease; }
 .masthead-title .title-zh.is-title-fading, .masthead .lead.is-title-fading { opacity: 0 !important; }
+:root[data-time="b612"] { --overlap: 40px; }
+:root[data-time="b612"] .intro.hero:not(.is-compact) .panorama.is-full {
+  -webkit-mask: linear-gradient(#000 calc(100% - var(--overlap) - 62px), transparent);
+  mask: linear-gradient(#000 calc(100% - var(--overlap) - 62px), transparent);
+}
 @media (min-width: 641px) {
   :root[data-time="b612"] .intro.hero:not(.is-compact) .masthead {
     padding-top: 56px;
@@ -1584,11 +1589,6 @@ body::before {
   }
 }
 @media (max-width: 640px) {
-  :root[data-time="b612"] { --overlap: 40px; }
-  :root[data-time="b612"] .intro.hero:not(.is-compact) .panorama.is-full {
-    -webkit-mask: linear-gradient(#000 calc(100% - var(--overlap) - 62px), transparent);
-    mask: linear-gradient(#000 calc(100% - var(--overlap) - 62px), transparent);
-  }
   :root[data-time="b612"] .intro.hero:not(.is-compact) .masthead { padding-top: calc(78px + 2.4svh); }
   :root[data-time="b612"] .intro.hero.is-compact .panorama.is-full {
     height: 332px;
@@ -1653,4 +1653,16 @@ body::before {
 }
 @media (max-width: 640px), (max-aspect-ratio: 3/4) {
   .panorama.is-full .scene-b612 img { object-position: 50% 48%; }
+}
+:root[data-time="b612"] .masthead-title {
+  text-shadow: 0 2px 22px rgb(6 11 28 / .85), 0 0 38px rgb(255 216 140 / .24);
+}
+:root[data-time="b612"] .masthead .lead {
+  text-shadow: 0 2px 16px rgb(6 11 28 / .82), 0 0 24px rgb(164 196 255 / .22);
+}
+:root[data-time="b612"] .intro.hero .nav,
+:root[data-time="b612"] .intro.hero .site-search input,
+:root[data-time="b612"] .player-bar {
+  border-color: rgb(246 212 138 / .22);
+  box-shadow: 0 10px 30px rgb(4 8 24 / .42), inset 0 1px 0 rgb(255 236 184 / .12);
 }

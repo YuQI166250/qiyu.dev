@@ -17,18 +17,18 @@
   // ---------- 1. 画中可点区域（按 hero-b612-desktop / mobile 原图像素实测） ----------
   const SPOTS = {
     desktop: {
-      prince: [640 / 1774, 405 / 887, 765 / 1774, 555 / 887],
-      rose:   [768 / 1774, 488 / 887, 822 / 1774, 566 / 887],
-      fox:    [1345 / 1774, 695 / 887, 1465 / 1774, 785 / 887],
-      plane:  [320 / 1774, 130 / 887, 485 / 1774, 205 / 887],
-      sun:    [1265 / 1774, 220 / 887, 1405 / 1774, 340 / 887],
+      prince: [0.370, 0.490, 0.435, 0.625],
+      rose:   [0.438, 0.555, 0.466, 0.635],
+      fox:    [0.752, 0.790, 0.818, 0.878],
+      plane:  [0.180, 0.175, 0.275, 0.265],
+      sun:    [0.715, 0.265, 0.790, 0.405],
     },
     mobile: {
-      prince: [260 / 665, 428 / 887, 355 / 665, 522 / 887],
-      rose:   [355 / 665, 468 / 887, 392 / 665, 528 / 887],
-      fox:    [432 / 665, 735 / 887, 498 / 665, 795 / 887],
-      plane:  [150 / 665, 145 / 887, 218 / 665, 188 / 887],
-      sun:    [440 / 665, 305 / 887, 515 / 665, 378 / 887],
+      prince: [0.390, 0.470, 0.540, 0.585],
+      rose:   [0.528, 0.528, 0.588, 0.598],
+      fox:    [0.642, 0.830, 0.742, 0.900],
+      plane:  [0.220, 0.160, 0.330, 0.210],
+      sun:    [0.660, 0.330, 0.780, 0.430],
     },
   };
 
@@ -148,7 +148,14 @@
     // 按元素特性排候选方向：飞机靠顶就优先下方；小王子面向右且左侧有树冠，优先避开导航与树冠；其余优先正上方/侧方/下方
     const order = key === 'plane'
       ? [[cx, rect.top + rect.height + 10], [rect.left + rect.width + 8, rect.top], [cx, rect.top - h - 8]]
-      : key === 'prince'
+      : key === 'rose'
+        ? [
+            [rect.left + rect.width + 14, rect.top + rect.height * 0.12],
+            [cx, rect.top + rect.height + 10],
+            [cx, rect.top - h - 10],
+            [rect.left - w - 12, rect.top + rect.height * 0.15],
+          ]
+        : key === 'prince'
         ? [
             [cx, rect.top - h - 10],
             [rect.left - w - 16, Math.max(78, rect.top - h * 0.55)],
@@ -178,19 +185,15 @@
     dismissHint();
     const cx = rect.left + rect.width * 0.5, cy = rect.top + rect.height * 0.5;
     if (key === 'rose') {
-      addSpark(cx, cy - 4, { count: 9, vy: -18, spread: 24, colors: ['#ffb9c8', '#ffe6a8'] });
-      ripples.push({ x: cx, y: cy, age: 0, dur: 1.05, maxR: 38, color: '#ffc4d0' });
+      addSpark(cx, cy - 4, { count: 10, vy: -18, spread: 26, colors: ['#ffb9c8', '#ffe6a8'] });
     } else if (key === 'sun') {
-      ripples.push({ x: cx, y: cy, age: 0, dur: 1.4, maxR: Math.max(rect.width, 62) * 1.1, color: '#ffe599' });
-      addSpark(cx, cy, { count: 8, vy: -4, spread: 34, colors: ['#ffe8a8', '#fff4cc'] });
+      addSpark(cx, cy, { count: 10, vy: -4, spread: 36, colors: ['#ffe8a8', '#fff4cc'] });
     } else if (key === 'plane') {
       for (let i = 0; i < 6; i++) {
         addSpark(cx - 10 + i * 11, cy + i * 3, { count: 1, vx: 22, vy: -4, spread: 8, colors: ['#fff4cc'] });
       }
-      ripples.push({ x: cx, y: cy, age: 0, dur: 0.95, maxR: 34, color: '#ffe6a3' });
     } else {
-      addSpark(cx, cy, { count: 7, vy: -10, spread: 26, colors: ['#ffebad', '#ffe098'] });
-      ripples.push({ x: cx, y: cy, age: 0, dur: 1.0, maxR: 38, color: '#ffe6a3' });
+      addSpark(cx, cy, { count: 8, vy: -10, spread: 28, colors: ['#ffebad', '#ffe098'] });
     }
     const pool = LINES[key];
     let line = pool[counts[key] % pool.length];
@@ -235,8 +238,8 @@
     // 同步场景几何锚点给星夜特效画布（日晕、玫瑰微光、绕星金色风带与云海反射）
     const pt = (u, v) => ({ x: ox + u * iw * s, y: oy + v * ih * s });
     anchors = kind === 'mobile'
-      ? { sun: pt(478 / 665, 341 / 887), sunR: (38 / 887) * ih * s, rose: pt(374 / 665, 495 / 887), planet: pt(320 / 665, 610 / 887), ribbonR: (185 / 665) * iw * s, horizonY: oy + (415 / 887) * ih * s }
-      : { sun: pt(1335 / 1774, 280 / 887), sunR: (70 / 887) * ih * s, rose: pt(795 / 1774, 523 / 887), planet: pt(685 / 1774, 645 / 887), ribbonR: (360 / 1774) * iw * s, horizonY: oy + (412 / 887) * ih * s };
+      ? { sun: pt(0.720, 0.382), sunR: 0.046 * ih * s, rose: pt(0.556, 0.560), planet: pt(0.452, 0.656), ribbonR: 0.295 * iw * s, horizonY: oy + 0.419 * ih * s }
+      : { sun: pt(0.752, 0.335), sunR: 0.068 * ih * s, rose: pt(0.452, 0.595), planet: pt(0.388, 0.708), ribbonR: 0.210 * iw * s, horizonY: oy + 0.405 * ih * s };
 
     for (const [key, [u0, v0, u1, v1]] of Object.entries(SPOTS[kind])) {
       const raw = {
@@ -376,7 +379,6 @@
     const r = figure.getBoundingClientRect();
     const x = e.clientX - r.left, y = e.clientY - r.top;
     addSpark(x, y, { burst: true });
-    ripples.push({ x, y, age: 0, dur: 0.95, maxR: 38, color: '#ffe6a3' });
   }, { passive: true });
 
   function step(dt, t) {
@@ -445,32 +447,10 @@
     ctx.clearRect(0, 0, w, h);
     if (b612Strength < 0.01) return;
 
-    // 1. 太阳呼吸微光 + 云海金辉 + 玫瑰轻芒（跟随裁切锚点）
+    // 1. 细微星芒与绕星流光（不叠加模糊云雾色块，保持插画原本笔触清晰）
     if (anchors) {
-      const sunPulse = (0.1 + 0.05 * Math.sin(t * 0.85)) * b612Strength;
-      const sr = anchors.sunR * 2.2;
-      const sg = ctx.createRadialGradient(anchors.sun.x, anchors.sun.y, sr * 0.18, anchors.sun.x, anchors.sun.y, sr);
-      sg.addColorStop(0, `rgba(255, 240, 190, ${sunPulse.toFixed(3)})`);
-      sg.addColorStop(0.55, `rgba(255, 214, 130, ${(sunPulse * 0.45).toFixed(3)})`);
-      sg.addColorStop(1, 'rgba(255, 214, 130, 0)');
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = sg;
-      ctx.beginPath(); ctx.arc(anchors.sun.x, anchors.sun.y, sr, 0, Math.PI * 2); ctx.fill();
-
-      // 云海金辉反光
-      ctx.save();
-      ctx.translate(anchors.sun.x, anchors.horizonY + anchors.sunR * 0.4);
-      ctx.scale(2.8, 0.42);
-      const hg = ctx.createRadialGradient(0, 0, 4, 0, 0, anchors.sunR * 1.4);
-      hg.addColorStop(0, `rgba(255, 224, 148, ${(sunPulse * 0.72).toFixed(3)})`);
-      hg.addColorStop(1, 'rgba(255, 224, 148, 0)');
-      ctx.fillStyle = hg;
-      ctx.beginPath(); ctx.arc(0, 0, anchors.sunR * 1.4, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-
-      // 玫瑰呼吸微光
-      const roseGlow = (0.11 + 0.07 * Math.sin(t * 1.5)) * b612Strength;
-      const rr = Math.max(18, anchors.sunR * 0.36);
+      const roseGlow = (0.09 + 0.05 * Math.sin(t * 1.5)) * b612Strength;
+      const rr = Math.max(16, anchors.sunR * 0.34);
       const rg = ctx.createRadialGradient(anchors.rose.x, anchors.rose.y, 2, anchors.rose.x, anchors.rose.y, rr);
       rg.addColorStop(0, `rgba(255, 178, 196, ${roseGlow.toFixed(3)})`);
       rg.addColorStop(1, 'rgba(255, 178, 196, 0)');
@@ -487,20 +467,6 @@
         ctx.fillStyle = '#ffebad';
         ctx.beginPath(); ctx.arc(sx, sy, st.r, 0, Math.PI * 2); ctx.fill();
       }
-    }
-
-    // 2. 云海缓慢游走的薄雾
-    for (const ms of mists) {
-      ctx.save();
-      ctx.translate(ms.x, ms.y);
-      ctx.scale(1, ms.ry / Math.max(1, ms.rx));
-      const mg = ctx.createRadialGradient(0, 0, 4, 0, 0, ms.rx);
-      mg.addColorStop(0, ms.warm ? `rgba(255, 232, 185, ${(ms.a * b612Strength).toFixed(3)})` : `rgba(205, 220, 255, ${(ms.a * b612Strength).toFixed(3)})`);
-      mg.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = mg;
-      ctx.beginPath(); ctx.arc(0, 0, ms.rx, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
     }
 
     // 3. 轻盈细星与十字星芒
