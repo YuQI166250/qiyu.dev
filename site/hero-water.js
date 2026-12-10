@@ -47,6 +47,7 @@
   let layerSrc = { dusk: '', night: '' }; // 已经传进纹理的黄昏、夜晚图片地址
   let layerPending = { dusk: '', night: '' }; // 正在后台解码、还没传进纹理的地址
   let view = { scale: [1, 1], offset: [0, 0] };
+  let boxW = 0, boxH = 0;
 
   const VERT = `
     attribute vec2 aPos;
@@ -372,7 +373,18 @@
     const sea = rem > 0.001 ? [w[0] / rem, w[1] / rem, w[2] / rem] : [0, 0, 1];
     gl.uniform3fv(uniforms.uWeights, sea);
     if (canvas) {
-      canvas.style.opacity = rem < 0.999 ? rem.toFixed(4) : '';
+      if (rem < 0.999) {
+        canvas.style.transition = 'none';
+        canvas.style.opacity = rem.toFixed(4);
+      } else {
+        if (canvas.style.transition === 'none') {
+          canvas.style.opacity = '';
+          canvas.offsetWidth;
+        } else {
+          canvas.style.opacity = '';
+        }
+        canvas.style.transition = '';
+      }
       canvas.style.pointerEvents = b612Weight > 0.5 ? 'none' : '';
     }
     for (const key of ['lit', 'glint']) {
@@ -430,6 +442,7 @@
   function resize(realloc = true) {
     if (!scene) return;
     const rect = figure.getBoundingClientRect();
+    boxW = rect.width; boxH = rect.height;
     const iw = img.naturalWidth, ih = img.naturalHeight;
     const boxAspect = rect.width / rect.height, imgAspect = iw / ih;
     const sx = boxAspect > imgAspect ? 1 : boxAspect / imgAspect;
@@ -589,14 +602,26 @@
     window.addEventListener('pageshow', update);
 
     // 拖动窗口时：当场重新对齐并重画（resize 事件在这一帧绘制之前触发，不会有一帧错位）；停下 150ms 后再分配缓冲区
-    let timer = 0;
+    // 切换 B-612 时海景高度会随 --overlap 单独变化而不触发 window.resize，需用 ResizeObserver 同步重算画布尺寸与投影参数
+    let timer = 0, winResized = 0;
     window.addEventListener('resize', () => {
       if (!scene) return;
+      winResized = performance.now();
       resize(false);
       render();
       clearTimeout(timer);
       timer = setTimeout(() => { resize(); render(); }, 150);
     });
+    if ('ResizeObserver' in window) {
+      new ResizeObserver(() => {
+        if (!scene) return;
+        const r = figure.getBoundingClientRect();
+        if (Math.abs(r.width - boxW) < 0.5 && Math.abs(r.height - boxH) < 0.5) return;
+        const fromWindow = performance.now() - winResized < 250;
+        resize(!fromWindow);
+        render();
+      }).observe(figure);
+    }
     // 跨过手机断点时 <picture> 会换图，重新准备场景
     img.addEventListener('load', () => { if (img.currentSrc !== sceneKey) useCurrentImage().catch(fallBack); });
 
