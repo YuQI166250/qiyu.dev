@@ -66,17 +66,34 @@
   function showDay(picture) {
     dayPicture = picture;
     if (initial === 'day') { ensureDay(); return; }
+    // 星空里看不到海边插画（海面特效也不启动），不必在后台下载；访客切回海边、或星空插画没加载出来退回白天时再下载
+    if (initial === 'b612') {
+      const root = document.documentElement;
+      const watch = new MutationObserver(() => { if (root.dataset.time !== 'b612') { watch.disconnect(); ensureDay(); } });
+      watch.observe(root, { attributes: true, attributeFilter: ['data-time'] });
+      return;
+    }
     const later = () => setTimeout(ensureDay, 400);
     if (document.readyState === 'complete') later(); else addEventListener('load', later, { once: true });
   }
 
-  window.seaClock = { at, untilNext, KEY, WORLD_KEY, mode: manual ? 'manual' : 'auto', initial, showDay, ensureDay };
+  // B-612 插画：普通屏用 1774 宽，高清屏（系统缩放 125% 起）和手机用 2 倍版（scripts/upscale-hero.py 生成：原画放大 2 倍，只锐化亮度）。
+  // sizes 写 1774px：浏览器在 1 倍屏上正好选 1774 宽那张，不会因为差一点就去下 2 倍版。
+  // 手机竖图按高度铺满，实际显示宽度约是屏幕宽的 1.7 倍
+  const B612 = {
+    srcset: '/assets/hero/hero-b612-desktop-1200.webp 1200w, /assets/hero/hero-b612-desktop.webp 1774w, /assets/hero/hero-b612-desktop-2x.webp 3548w',
+    sizes: '(max-width: 640px) 100vw, 1774px',
+    mobileSrcset: '/assets/hero/hero-b612-mobile.webp 864w, /assets/hero/hero-b612-mobile-2x.webp 1728w',
+    mobileSizes: '170vw',
+  };
+
+  window.seaClock = { at, untilNext, KEY, WORLD_KEY, mode: manual ? 'manual' : 'auto', initial, showDay, ensureDay, B612 };
 
   // 尽早开始下载首屏那个时间的插画（宽屏横图、窄屏或竖屏用手机竖图）
-  const preload = (desktop, mobile, desktopSizes) => {
+  const preload = (desktop, mobile, desktopSizes, mobileSizes) => {
     for (const [media, srcset, sizes] of [
       ['(min-width: 641px) and (min-aspect-ratio: 3/4)', desktop, desktopSizes || '(min-width: 1240px) 1260px, calc(100vw - 16px)'],
-      ['(max-width: 640px), (max-aspect-ratio: 3/4)', mobile, '100vw'],
+      ['(max-width: 640px), (max-aspect-ratio: 3/4)', mobile, mobileSizes || '100vw'],
     ]) {
       const link = document.createElement('link');
       link.rel = 'preload'; link.as = 'image'; link.media = media;
@@ -98,8 +115,7 @@
   const themeMeta = document.querySelector && document.querySelector('meta[name="theme-color"]');
   if (themeMeta) themeMeta.content = { dusk: '#fbeee3', night: '#111a33', b612: '#0c1226' }[initial] || '#fbf7ec';
   if (initial === 'b612') {
-    preload('/assets/hero/hero-b612-desktop-1200.webp 1200w, /assets/hero/hero-b612-desktop.webp 1774w',
-      '/assets/hero/hero-b612-mobile.webp', '1800px');
+    preload(B612.srcset, B612.mobileSrcset, B612.sizes, B612.mobileSizes);
   } else {
     preload(`/assets/hero/hero-seaside-desktop-${initial}-1200.webp 1200w, /assets/hero/hero-seaside-desktop-${initial}.webp 1774w`,
       `/assets/hero/hero-seaside-mobile-${initial}.webp 665w`);

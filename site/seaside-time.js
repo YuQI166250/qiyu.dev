@@ -32,6 +32,12 @@
   let lastSeaside = '';
 
   // ---------- 黄昏、夜晚、B-612 三层叠图 ----------
+  const B612 = (clock && clock.B612) || {
+    srcset: '/assets/hero/hero-b612-desktop-1200.webp 1200w, /assets/hero/hero-b612-desktop.webp 1774w, /assets/hero/hero-b612-desktop-2x.webp 3548w',
+    sizes: '(max-width: 640px) 100vw, 1774px',
+    mobileSrcset: '/assets/hero/hero-b612-mobile.webp 864w, /assets/hero/hero-b612-mobile-2x.webp 1728w',
+    mobileSizes: '170vw',
+  };
   const layers = {};
   for (const time of ['dusk', 'night', 'b612']) {
     const picture = document.createElement('picture');
@@ -43,7 +49,9 @@
     const el = document.createElement('img');
     el.alt = '';
     el.width = 1774; el.height = 887;
-    el.sizes = time === 'b612' ? '(max-width: 640px) 100vw, 1800px' : img.sizes;
+    // B-612 有 2 倍高清版：图片清单和尺寸要与 seaside-clock.js 里的预加载完全一致，才不会重复下载
+    if (time === 'b612') source.sizes = B612.mobileSizes;
+    el.sizes = time === 'b612' ? B612.sizes : img.sizes;
     el.decoding = 'async';
     picture.append(source, el);
     layers[time] = { picture, source, img: el, loading: null };
@@ -61,11 +69,15 @@
         const el = layer.img;
         el.onload = () => { el.onload = el.onerror = null; resolve(); };
         el.onerror = () => { el.onload = el.onerror = null; reject(new Error('无法加载场景图片：' + time)); };
-        const prefix = time === 'b612' ? 'hero-b612' : `hero-seaside`;
-        const suffix = time === 'b612' ? '' : `-${time}`;
-        layer.source.srcset = `/assets/hero/${prefix}-mobile${suffix}.webp`;
-        el.srcset = `/assets/hero/${prefix}-desktop${suffix}-1200.webp 1200w, /assets/hero/${prefix}-desktop${suffix}.webp 1774w`;
-        el.src = `/assets/hero/${prefix}-desktop${suffix}-1200.webp`;
+        if (time === 'b612') {
+          layer.source.srcset = B612.mobileSrcset;
+          el.srcset = B612.srcset;
+          el.src = '/assets/hero/hero-b612-desktop.webp';
+        } else {
+          layer.source.srcset = `/assets/hero/hero-seaside-mobile-${time}.webp`;
+          el.srcset = `/assets/hero/hero-seaside-desktop-${time}-1200.webp 1200w, /assets/hero/hero-seaside-desktop-${time}.webp 1774w`;
+          el.src = `/assets/hero/hero-seaside-desktop-${time}-1200.webp`;
+        }
         el.style.opacity = '0';
       })
         .then(() => layer.img.decode().catch(() => {}))

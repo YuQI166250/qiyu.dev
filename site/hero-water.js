@@ -643,7 +643,7 @@
       if (canvas) canvas.hidden = true;
       if (hint) hint.hidden = true;
     } else {
-      start();
+      startWhenSeaside();
       if (hint && scene) hint.hidden = false;
     }
   });
@@ -658,7 +658,26 @@
     else { window.addEventListener('load', later, { once: true }); setTimeout(later, 4000); } // 网慢、迟迟不 load 时也别等太久
   }
 
-  if (!reduceMotion.matches) whenSettled(() => { if (!reduceMotion.matches && !canvas) start(); });
+  // B-612 星空里看不到海面：先不建 WebGL、不取海景纹理，等访客切回海边（data-time 变了）再启动
+  let seasideWatch = null;
+  function startWhenSeaside() {
+    const root = document.documentElement;
+    if (canvas || root.dataset.time !== 'b612') { start(); return; }
+    if (seasideWatch) return;
+    seasideWatch = new MutationObserver(() => {
+      if (root.dataset.time === 'b612') return;
+      seasideWatch.disconnect();
+      seasideWatch = null;
+      // 等星空淡出（约 2.6 秒）结束、浏览器空闲时再建画布，编译着色器不会卡住这段过渡；其间又切回星空就接着等
+      setTimeout(() => {
+        const go = () => { if (!reduceMotion.matches && !canvas) startWhenSeaside(); };
+        if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1000 }); else go();
+      }, 2800);
+    });
+    seasideWatch.observe(root, { attributes: true, attributeFilter: ['data-time'] });
+  }
+
+  if (!reduceMotion.matches) whenSettled(() => { if (!reduceMotion.matches && !canvas) startWhenSeaside(); });
 })();
 
 // 偶尔飞过的海鸥：复用 assets/decor/seagull.png，只在天空右侧出现，
