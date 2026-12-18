@@ -28,14 +28,14 @@
       lighthouse: [0, 0, 0.75, 0],
     },
   };
-  // 海面上的光：lit 是水波迎光面的提亮，glint 是零星的闪光。白天偏白，黄昏偏暖，夜里是很淡的月白
+  // 海面上的光：lit 是水波迎光面的提亮，glint 是细碎波光。白天清亮、黄昏暖金、夜里柔和月白
   const LIGHT = {
-    lit: [[0.80, 0.96, 1.0, 0.30], [1.0, 0.88, 0.76, 0.26], [0.70, 0.78, 1.0, 0.13]],
-    glint: [[1.0, 0.98, 0.88, 0.18], [1.0, 0.85, 0.60, 0.17], [0.86, 0.90, 1.0, 0.09]],
+    lit: [[0.88, 0.96, 1.0, 0.22], [1.0, 0.89, 0.76, 0.22], [0.78, 0.86, 1.0, 0.19]],
+    glint: [[1.0, 0.99, 0.90, 0.26], [1.0, 0.84, 0.56, 0.26], [0.88, 0.93, 1.0, 0.21]],
   };
   const LAYERS = ['dusk', 'night'];
   const STEP = 1 / 60;
-  const DAMPING = 0.985;
+  const DAMPING = 0.980;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const coarse = window.matchMedia('(pointer: coarse)').matches;
 
@@ -58,7 +58,11 @@
     }`;
 
   const FRAG = `
-    precision mediump float;
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+      precision highp float;
+    #else
+      precision mediump float;
+    #endif
     varying vec2 vUv;
     uniform sampler2D uImage, uDusk, uNight, uMask, uWave;
     uniform vec3 uWeights;   // 白天、黄昏、夜晚三幅画的比例
@@ -88,25 +92,40 @@
 
       float n1 = noise(p * vec2(1.0, 1.7) + vec2(t * 0.10, -t * 0.42));
       float n2 = noise(p * vec2(1.8, 2.6) + vec2(-t * 0.16, -t * 0.30) + 7.3);
-      float swell = sin(p.y * 2.2 - t * 1.1 + n1 * 2.0);
-      vec2 flow = vec2(n1 - 0.5 + 0.25 * swell, (n2 - 0.5) * 0.7 + 0.18 * swell);
-      flow *= 0.005 * (0.2 + 0.8 * d);
+      // 主涌浪向岸边轻推 + 一层轻柔的斜向交叉微浪，让海面层次更自然
+      float swell1 = sin(p.y * 2.2 - t * 1.05 + n1 * 1.9);
+      float swell2 = sin((p.x * 0.55 + p.y * 1.65) - t * 0.78 + n2 * 1.5);
+      float swell = swell1 * 0.72 + swell2 * 0.28;
+      vec2 flow = vec2(n1 - 0.5 + 0.22 * swell1 + 0.12 * swell2, (n2 - 0.5) * 0.65 + 0.16 * swell);
+      flow *= 0.0046 * (0.22 + 0.78 * d);
+
+      // 近处帆船吃水处极淡的呼吸水纹（只在海水蒙版内出现，不越界到船身）
+      vec2 hd = vec2((uv.x - uPivot.x) / 0.042, (uv.y - (uPivot.y + 0.012)) / 0.016);
+      float hullR = length(hd);
+      float hullWake = sin(hullR * 9.0 - t * 2.2) * exp(-hullR * 1.6) * smoothstep(0.15, 0.7, hullR) * m;
 
       vec2 g = (texture2D(uWave, uv).rg - 0.5) * 2.0;
-      vec2 offset = (flow + g * 0.014) * m;
+      vec2 waterOffset = (flow + g * vec2(0.011, 0.0085) + normalize(hd + 0.001) * (hullWake * 0.0014)) * m;
+      // 防边缘串色：目标采样点如果落在礁石、帆船或岸墙上，就平滑收住偏移量，绝不把岸边物体拖进水里
+      if (m > 0.01) {
+        float mDest = texture2D(uMask, uv + waterOffset).r;
+        waterOffset *= smoothstep(0.08, 0.55, mDest);
+      }
+
+      vec2 otherOffset = vec2(0.0);
 
       // 枝叶：随一阵阵微风轻摆，幅度约 1–2 像素
       float gust = 0.6 + 0.4 * sin(t * 0.31) * sin(t * 0.17 + 1.3);
       vec2 sway = vec2(sin(t * 1.05 + uv.y * 8.0 + uv.x * 3.0) + 0.45 * sin(t * 1.7 + uv.x * 14.0 + uv.y * 6.0),
                        0.35 * sin(t * 1.3 + uv.x * 9.0));
-      offset += sway * 1.3 * gust * uPx * layers.g;
+      otherOffset += sway * 1.3 * gust * uPx * layers.g;
 
       // 天空：云朵极慢地来回漂移，并带一点舒展变形
       vec2 drift = vec2(9.0 * sin(t * 0.09) + 1.5 * sin(t * 0.13 + uv.y * 5.0), 0.8 * sin(t * 0.1 + uv.x * 4.0));
       drift += (vec2(noise(uv * 6.0 + t * 0.04), noise(uv * 6.0 - t * 0.04 + 3.1)) - 0.5) * 3.0;
       // 夜里云漂得更慢一些，月亮本身留在原处
       float moon = 1.0 - smoothstep(0.7, 1.0, length((uv - uMoon.xy) / uMoon.zw));
-      offset += drift * uPx * layers.b * (1.0 - uWeights.z * max(0.4, moon));
+      otherOffset += drift * uPx * layers.b * (1.0 - uWeights.z * max(0.4, moon));
 
       // 帆船：绕船底轻轻摇晃、起伏（在像素空间旋转，避免被拉伸）
       vec2 out2 = max(uBoat.xy - uv, uv - uBoat.zw);
@@ -115,23 +134,35 @@
         float a = 0.022 * sin(t * 1.2);
         vec2 q = (uv - uPivot) / uPx;
         vec2 r = vec2(cos(a) * q.x - sin(a) * q.y, sin(a) * q.x + cos(a) * q.y);
-        offset += (r - q + vec2(0.0, 0.7 * sin(t * 1.2 + 1.2))) * uPx * inBoat;
+        otherOffset += (r - q + vec2(0.0, 0.7 * sin(t * 1.2 + 1.2))) * uPx * inBoat;
       }
 
-      vec2 st = uv + offset;
+      vec2 st = uv + waterOffset + otherOffset;
       vec3 color = vec3(0.0);
       if (uWeights.x > 0.0) color += texture2D(uImage, st).rgb * uWeights.x;
       if (uWeights.y > 0.0) color += texture2D(uDusk, st).rgb * uWeights.y;
       if (uWeights.z > 0.0) color += texture2D(uNight, st).rgb * uWeights.z;
 
-      float lit = clamp(-g.x * 0.7 - g.y * 1.1, -1.0, 1.0) * m;
-      color += uLit * max(lit, 0.0);
-      color *= 1.0 + min(lit, 0.0) * 0.2;
+      // 交互涟漪的迎光高光与波谷微暗（轻柔水彩反光，不过曝发荧光）
+      float lit = clamp(-g.x * 0.60 - g.y * 1.05, -1.0, 1.0) * m;
+      float litPos = max(lit, 0.0);
+      float rim = litPos * litPos;
+      color += uLit * (litPos * 0.65 + rim * 0.35) * (1.0 - color * 0.48);
+      color *= 1.0 + min(lit, 0.0) * 0.18;
 
-      float s = noise(p * vec2(4.0, 6.0) + vec2(t * 0.25, -t * 0.6) + n2 * 3.0);
-      s = smoothstep(0.80, 0.97, s) * m * (0.35 + 0.65 * (1.0 - d));
-      color += uGlint * s;
-      color *= 1.0 + 0.03 * swell * m;
+      // 细碎波光：两层相向细波交汇出“碎钻感”，并随时间聚在太阳/晚霞/月亮的水路方向
+      float g1 = noise(p * vec2(5.2, 8.8) + vec2(t * 0.22, -t * 0.54) + n1 * 2.2);
+      float g2 = noise(p * vec2(6.8, 10.6) + vec2(-t * 0.26, -t * 0.42) + n2 * 2.1 + 4.3);
+      float s = smoothstep(0.55, 0.85, g1 * g2) * m;
+      float dayPath = 0.55 + 0.45 * (1.0 - d);
+      float duskPath = 0.40 + 0.95 * exp(-pow((uv.x - 0.57) / 0.22, 2.0)) * (0.45 + 0.55 * (1.0 - d));
+      float moonX = uMoon.x > 0.0 ? uMoon.x : 0.56;
+      float nightPath = 0.30 + 1.25 * exp(-pow((uv.x - moonX) / (0.09 + 0.10 * d), 2.0));
+      float corridor = dayPath * uWeights.x + duskPath * uWeights.y + nightPath * uWeights.z;
+      color += uGlint * s * corridor * (1.0 - color * 0.32);
+      // 帆船船底微澜的淡亮边 + 涌浪明暗起伏
+      color += uLit * max(hullWake, 0.0) * 0.16;
+      color *= 1.0 + 0.032 * swell * m;
 
       // 远处山坡灯塔：柔和的菲涅尔双面旋转光束、面向视角时的灯室星芒，以及海湾波光倒影
       float beaconOn = uWeights.z + uWeights.y * 0.42 + uBeaconPulse * (1.0 - uWeights.z * 0.45);
@@ -499,12 +530,14 @@
     gl.uniform2f(uniforms.uPx, sx / rect.width, sy / rect.height);
   }
 
-  // ---------- 波动模拟（同 lab/sea） ----------
+  // ---------- 波动模拟（各向异性透视传播：横向更快、纵向收扁，涟漪呈海面椭圆） ----------
   function step() {
     let maxAbs = 0;
     for (let y = 1; y < H - 1; y++) {
       for (let x = 1, i = y * W + 1; x < W - 1; x++, i++) {
-        const v = ((cur[i - 1] + cur[i + 1] + cur[i - W] + cur[i + W]) * 0.5 - prev[i]) * DAMPING * waterMask[i];
+        // cx^2 = 0.48, cy^2 = 0.14 => 稳定且扩散宽高比约 1.85:1，贴合海岸透视
+        const lap = (cur[i - 1] + cur[i + 1]) * 0.48 + (cur[i - W] + cur[i + W]) * 0.14 + cur[i] * 0.76;
+        const v = (lap - prev[i]) * DAMPING * waterMask[i];
         prev[i] = v;
         const a = v < 0 ? -v : v;
         if (a > maxAbs) maxAbs = a;
@@ -524,8 +557,8 @@
     if (waveActive) {
       for (let y = 1; y < H - 1; y++) {
         for (let x = 1, i = y * W + 1; x < W - 1; x++, i++) {
-          waveBytes[i * 4] = 128 + Math.max(-127, Math.min(127, (cur[i + 1] - cur[i - 1]) * 42));
-          waveBytes[i * 4 + 1] = 128 + Math.max(-127, Math.min(127, (cur[i + W] - cur[i - W]) * 42));
+          waveBytes[i * 4] = 128 + Math.max(-127, Math.min(127, (cur[i + 1] - cur[i - 1]) * 30));
+          waveBytes[i * 4 + 1] = 128 + Math.max(-127, Math.min(127, (cur[i + W] - cur[i - W]) * 34));
         }
       }
     }
@@ -539,16 +572,24 @@
     }
   }
 
+  // 按离地平线的远近缩放落点尺寸，并压成海面透视椭圆
   function disturb(gx, gy, radius, amount) {
-    const r = Math.ceil(radius);
+    const hor = scene ? scene.horizon : 0.436;
+    const depth = Math.max(0, Math.min(1, (gy / H - hor) / (1 - hor)));
+    const persp = 0.55 + 0.65 * Math.sqrt(depth);
+    const rx = Math.max(1.4, radius * persp);
+    const ry = Math.max(1.0, rx * 0.56);
+    const ix = Math.ceil(rx), iy = Math.ceil(ry);
     let hit = false;
-    for (let y = Math.max(1, Math.floor(gy - r)); y <= Math.min(H - 2, Math.ceil(gy + r)); y++) {
-      for (let x = Math.max(1, Math.floor(gx - r)); x <= Math.min(W - 2, Math.ceil(gx + r)); x++) {
-        const dist = Math.hypot(x - gx, y - gy);
-        if (dist > radius) continue;
+    for (let y = Math.max(1, Math.floor(gy - iy)); y <= Math.min(H - 2, Math.ceil(gy + iy)); y++) {
+      const dy = (y - gy) / ry;
+      for (let x = Math.max(1, Math.floor(gx - ix)); x <= Math.min(W - 2, Math.ceil(gx + ix)); x++) {
+        const dx = (x - gx) / rx;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 1) continue;
         const i = y * W + x;
         if (waterMask[i] <= 0) continue;
-        cur[i] += amount * 0.5 * (1 + Math.cos(Math.PI * dist / radius)) * waterMask[i];
+        cur[i] += amount * 0.5 * (1 + Math.cos(Math.PI * dist)) * waterMask[i];
         hit = true;
       }
     }
@@ -562,14 +603,16 @@
     return [u * W, v * H];
   }
 
+  function isWaterCell(gx, gy) {
+    const x = Math.round(gx), y = Math.round(gy);
+    return x > 0 && y > 0 && x < W - 1 && y < H - 1 && waterMask[y * W + x] > 0.3;
+  }
+
   // ---------- 交互：只读取指针位置，不阻止默认行为，页面滚动和点击照常 ----------
   function onPointerDown(e) {
     if (!running) return;
     const [gx, gy] = toGrid(e.clientX, e.clientY);
-    const x = Math.round(gx), y = Math.round(gy);
-    if (x > 0 && y > 0 && x < W - 1 && y < H - 1 && waterMask[y * W + x] > 0.3) {
-      disturb(gx, gy, 5.5, -5);
-    }
+    if (isWaterCell(gx, gy)) disturb(gx, gy, 3.8, -2.9);
     lastPointer = [gx, gy];
   }
 
@@ -581,10 +624,10 @@
       const [lx, ly] = lastPointer;
       const dist = Math.hypot(gx - lx, gy - ly);
       const steps = Math.min(20, Math.ceil(dist / 1.5));
-      const strength = Math.min(1.4, 0.3 + dist * 0.15);
+      const strength = Math.min(1.0, 0.22 + dist * 0.11);
       for (let k = 1; k <= steps; k++) {
         const t = k / steps;
-        disturb(lx + (gx - lx) * t, ly + (gy - ly) * t, 2.4, strength / Math.sqrt(steps));
+        disturb(lx + (gx - lx) * t, ly + (gy - ly) * t, 2.0, strength / Math.sqrt(steps));
       }
     }
     lastPointer = [gx, gy];
