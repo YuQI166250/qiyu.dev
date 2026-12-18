@@ -87,6 +87,7 @@
 
     let gullBox = null;
     if (wallGull) {
+      if (!wallGull.getAttribute('src') && wallGull.dataset.src) wallGull.src = wallGull.dataset.src;
       const g = GULLS[kind];
       const gw = g.width * iw * s, gh = gw * GULL_RATIO;
       const gx = ox + g.at[0] * iw * s, gy = oy + g.at[1] * ih * s;

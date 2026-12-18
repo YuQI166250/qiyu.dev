@@ -113,10 +113,15 @@
   }
 
   // ---------- 计时 ----------
-  let timer = 0;
+  let timer = 0, uiTimer = 0;
   function schedule() {
     clearTimeout(timer);
-    if (s.running) timer = setTimeout(tick, remaining() + 30);
+    clearInterval(uiTimer);
+    uiTimer = 0;
+    if (s.running) {
+      timer = setTimeout(tick, remaining() + 30);
+      uiTimer = setInterval(tick, 500);
+    }
   }
   function start() {
     ensureAudio();
@@ -190,5 +195,4 @@
   if (s.running && remaining() <= 0) complete(Date.now() - s.endAt > 60000);
   schedule();
   render();
-  setInterval(tick, 500);
 })();

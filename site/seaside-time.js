@@ -208,7 +208,11 @@
     if (wanted !== time) return; // 下载期间又换了别的时间
     // 首屏：海景还藏着就直接换好；下载太慢、海景已经先露出来了，就照常慢慢过渡
     if (instant === 'boot') instant = root.classList.contains('time-boot');
+    const prev = current;
     current = time;
+    if (!instant && (prev === 'day' || prev === 'dusk')) root.classList.add('seen-' + prev);
+    if (time === 'day' || time === 'dusk') root.classList.add('seen-' + time);
+    if (time === 'night' || time === 'b612') root.dataset.after = time;
     root.dataset.time = time;
     if (instant) root.classList.add('time-instant');
     img.alt = ALT[time];

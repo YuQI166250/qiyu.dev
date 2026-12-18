@@ -35,8 +35,8 @@
   figure.appendChild(canvas);
   const ctx = canvas.getContext('2d');
 
-  let w = 0, h = 0, dpr = 1, items = [], strength = 0, running = false, visible = false, raf = 0, last = 0;
-  let flake = null, flakeExtent = 0; // 夜里带光晕的雪花，预先画好的小图
+  let w = 0, h = 0, dpr = 1, items = [], strength = 0, running = false, visible = false, raf = 0, last = 0, sized = false;
+  let flake = null, flakeExtent = 0, firefly = null; // 预先画好的雪花与萤火虫光晕小图
   const rand = (a, b) => a + Math.random() * (b - a);
 
   // 夜里的落叶颜色：等于原来逐片加的 filter: brightness(.7) saturate(.8)，提前算好。
@@ -68,17 +68,43 @@
     g.beginPath(); g.arc(c.width / 2, c.height / 2, R * dpr, 0, Math.PI * 2); g.fill();
     flake = c;
   }
+  function makeFirefly() {
+    if (firefly) return;
+    const size = 64, r = size / 2;
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(r, r, 0, r, r, r);
+    grad.addColorStop(0, 'rgba(250, 255, 190, 1)');
+    grad.addColorStop(0.18, 'rgba(225, 245, 120, .85)');
+    grad.addColorStop(1, 'rgba(200, 240, 90, 0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+    firefly = c;
+  }
   const timeNow = () => document.documentElement.dataset.time || 'day';
 
   function size() {
+    if (!running && (reduceMotion.matches || (timeNow() === 'b612' && strength < 0.005))) {
+      sized = false;
+      return;
+    }
     const r = figure.getBoundingClientRect();
     dpr = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
     w = r.width; h = r.height;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    sized = true;
     if (season === 'winter') makeFlake();
+    else if (season === 'summer') makeFirefly();
     const want = Math.round(DENSITY * Math.min(1.6, (w * h) / (1440 * 900)) * (coarse ? 0.7 : 1)) + 4;
     while (items.length < want) items.push(spawn(true));
     items.length = want;
+  }
+  function releaseCanvas() {
+    if (canvas.width || canvas.height) {
+      canvas.width = 0; canvas.height = 0;
+    }
+    sized = false;
   }
 
   // 一片新的：开场时撒满整个画面，之后从上方（萤火虫在下半部分）补进来
@@ -141,10 +167,8 @@
       } else if (season === 'summer') {
         const glow = 0.5 + 0.5 * Math.sin(t * p.blink * 2.2 + p.phase);
         ctx.globalAlpha = fade * (0.15 + 0.85 * glow * glow);
-        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 6);
-        g.addColorStop(0, 'rgba(250, 255, 190, 1)'); g.addColorStop(0.18, 'rgba(225, 245, 120, .85)'); g.addColorStop(1, 'rgba(200, 240, 90, 0)');
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 6, 0, Math.PI * 2); ctx.fill();
+        const rad = p.r * 6;
+        ctx.drawImage(firefly, p.x - rad, p.y - rad, rad * 2, rad * 2);
       } else {
         ctx.save();
         ctx.translate(p.x, p.y);
@@ -173,8 +197,8 @@
     strength += (target - strength) * Math.min(1, dt * rate); // 换时间时一两秒内慢慢变浓或变淡
     if (cur === 'b612' && strength < 0.005) {
       strength = 0;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
       running = false;
+      releaseCanvas();
       return;
     }
     raf = requestAnimationFrame(frame);
@@ -186,15 +210,18 @@
   function update() {
     const b612Done = timeNow() === 'b612' && strength < 0.005;
     const run = visible && !document.hidden && !reduceMotion.matches && !b612Done;
-    if (run && !running) { running = true; last = performance.now(); raf = requestAnimationFrame(frame); }
-    else if (!run && running) { running = false; cancelAnimationFrame(raf); }
-    if (reduceMotion.matches || b612Done) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (run && !running) {
+      running = true;
+      if (!sized) size();
+      last = performance.now();
+      raf = requestAnimationFrame(frame);
+    } else if (!run && running) { running = false; cancelAnimationFrame(raf); }
+    if (reduceMotion.matches || b612Done) releaseCanvas();
   }
 
   strength = STRENGTH[timeNow()] || 0;
-  size();
-  if ('ResizeObserver' in window) new ResizeObserver(size).observe(figure);
-  else addEventListener('resize', size);
+  if ('ResizeObserver' in window) new ResizeObserver(() => { if (sized) size(); }).observe(figure);
+  else addEventListener('resize', () => { if (sized) size(); });
   // 页面刚打开的一两秒留给插画和标题的浮现动画，之后浏览器空闲时再开始飘（每片本来就是淡入的）
   const begin = () => new IntersectionObserver((entries) => { visible = entries[entries.length - 1].isIntersecting; update(); }).observe(figure);
   let waiting = true;

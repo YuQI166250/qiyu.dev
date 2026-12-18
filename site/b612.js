@@ -367,11 +367,36 @@
 
   const TINT = { warm: '255, 244, 214', gold: '255, 214, 140', cool: '210, 224, 255', pink: '255, 180, 200' };
   const glows = {};
-  for (const [k, rgb] of Object.entries(TINT)) glows[k] = makeGlow(rgb);
-  const flareWarm = makeFlare(TINT.warm);
-  const flareCool = makeFlare(TINT.cool);
-  const rays = makeRays();
+  let flareWarm = null, flareCool = null, rays = null, assetsReady = false;
   const glowCache = new Map();
+  function ensureAssets() {
+    if (assetsReady) return;
+    assetsReady = true;
+    for (const [k, rgb] of Object.entries(TINT)) glows[k] = makeGlow(rgb);
+    flareWarm = makeFlare(TINT.warm);
+    flareCool = makeFlare(TINT.cool);
+    rays = makeRays();
+    // 云海上空的金色微光：远处细小、近处大而柔（像失焦的光斑），位置按画面比例记，换尺寸不会跑偏
+    const dustWant = coarse ? 20 : 36;
+    for (let i = 0; i < dustWant; i++) {
+      const z = i < dustWant * 0.5 ? rand(0.2, 0.45) : i < dustWant * 0.85 ? rand(0.5, 0.75) : rand(0.85, 1);
+      dust.push({
+        x: Math.random(), y: rand(0.36, 0.97), z,
+        vx: -rand(0.004, 0.012) * (0.5 + z), vy: -rand(0.001, 0.005),
+        ph: rand(0, Math.PI * 2), ph2: rand(0, Math.PI * 2), sp: rand(0.6, 1.4),
+        glow: Math.random() < 0.8 ? glows.gold : glows.warm,
+      });
+    }
+    // 沿金色风带绕星球流动的光：同一个略倾斜的椭圆轨道，转到星球背后时隐去
+    const cometWant = coarse ? 2 : 3;
+    for (let i = 0; i < cometWant; i++) {
+      comets.push({
+        th: (i / cometWant) * Math.PI * 2 + rand(-0.3, 0.3),
+        speed: rand(0.34, 0.46), rx: rand(0.96, 1.1), ry: rand(0.85, 1.15), dy: rand(-0.04, 0.05),
+        size: rand(9, 13),
+      });
+    }
+  }
   function glowFor(hex) {
     let c = glowCache.get(hex);
     if (!c) {
@@ -398,6 +423,7 @@
   const scanning = { desktop: false, mobile: false };
 
   async function scanStars(el, kind) {
+    ensureAssets();
     const geo = SKY[kind];
     const W = geo.width, H = Math.round(W * el.naturalHeight / el.naturalWidth);
     const c = document.createElement('canvas');
@@ -488,33 +514,19 @@
   let parX = 0, parY = 0, parTX = 0, parTY = 0;
 
   function sizeCanvas() {
+    if (!isB612() && b612Strength < 0.01) return;
     const r = figure.getBoundingClientRect();
     dpr = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
     w = r.width; h = r.height;
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
   }
-
-  // 云海上空的金色微光：远处细小、近处大而柔（像失焦的光斑），位置按画面比例记，换尺寸不会跑偏
-  const dustWant = coarse ? 20 : 36;
-  for (let i = 0; i < dustWant; i++) {
-    const z = i < dustWant * 0.5 ? rand(0.2, 0.45) : i < dustWant * 0.85 ? rand(0.5, 0.75) : rand(0.85, 1);
-    dust.push({
-      x: Math.random(), y: rand(0.36, 0.97), z,
-      vx: -rand(0.004, 0.012) * (0.5 + z), vy: -rand(0.001, 0.005),
-      ph: rand(0, Math.PI * 2), ph2: rand(0, Math.PI * 2), sp: rand(0.6, 1.4),
-      glow: Math.random() < 0.8 ? glows.gold : glows.warm,
-    });
-  }
-
-  // 沿金色风带绕星球流动的光：同一个略倾斜的椭圆轨道，转到星球背后时隐去
-  const cometWant = coarse ? 2 : 3;
-  for (let i = 0; i < cometWant; i++) {
-    comets.push({
-      th: (i / cometWant) * Math.PI * 2 + rand(-0.3, 0.3),
-      speed: rand(0.34, 0.46), rx: rand(0.96, 1.1), ry: rand(0.85, 1.15), dy: rand(-0.04, 0.05),
-      size: rand(9, 13),
-    });
+  function releaseCanvas() {
+    if (canvas.width || canvas.height) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    w = 0; h = 0;
   }
   function orbitPoint(cm, th) {
     const A = anchors;
@@ -834,8 +846,7 @@
     step(dt);
     if (!isB612() && b612Strength < 0.01 && !sparks.length && !rings.length) {
       stop();
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      releaseCanvas();
       return;
     }
     // 触屏设备隔帧绘制（约 30 帧），星光闪烁很慢，看不出差别，手机能省电
@@ -851,14 +862,16 @@
 
   function update() {
     const active = (isB612() || b612Strength >= 0.01) && visible && !document.hidden && !reduceMotion.matches;
-    if (active && !running) { running = true; last = performance.now(); raf = requestAnimationFrame(frame); }
-    else if (!active && running) stop();
+    if (active && !running) {
+      ensureAssets();
+      if (!canvas.width || !canvas.height) sizeCanvas();
+      running = true; last = performance.now(); raf = requestAnimationFrame(frame);
+    } else if (!active && running) stop();
     if (!isB612()) hoverKey = '';
     scheduleHint();
-    if (reduceMotion.matches) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); }
+    if (reduceMotion.matches || (!isB612() && b612Strength < 0.01)) releaseCanvas();
   }
 
-  sizeCanvas();
   if ('ResizeObserver' in window) new ResizeObserver(sizeCanvas).observe(figure);
   else addEventListener('resize', sizeCanvas);
   new IntersectionObserver((entries) => { visible = entries[entries.length - 1].isIntersecting; update(); }).observe(figure);

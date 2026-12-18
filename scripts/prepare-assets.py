@@ -20,16 +20,16 @@ COPY = [
     "hero/hero-seaside-desktop.webp",
     "covers/sea-cover.webp",
     "covers/breeze-cover-temp.webp",
-    "decor/seagull.png",
-    "decor/sailboat.png",
     "decor/watercolor-cloud.png",
     "scenes/sea-watercolor-desktop.webp",
     "scenes/sea-watercolor-mobile.webp",
 ]
 
-# 重新压缩（尺寸不变）：手机版海景原图约 200KB，用 WebP 质量 80 重存约 120KB，放大看也看不出差别，手机首屏快不少
+# 重新压缩（尺寸不变）：手机版海景原图约 200KB，用 WebP 质量 80 重存约 120KB；透明小装饰转 WebP 可缩小约九成
 REENCODE = [
-    ("hero/hero-seaside-mobile-crop.webp", 80),
+    ("hero/hero-seaside-mobile-crop.webp", "hero/hero-seaside-mobile-crop.webp", "RGB", 80),
+    ("decor/seagull.png", "decor/seagull.webp", "RGBA", 90),
+    ("decor/sailboat.png", "decor/sailboat.webp", "RGBA", 90),
 ]
 
 # 额外生成的缩小版本：(源文件, 目标宽度)
@@ -155,11 +155,12 @@ def main() -> None:
         shutil.copy2(SRC / rel, dest)
         print("copy  ", rel)
 
-    for rel, quality in REENCODE:
+    for rel, out, mode, quality in REENCODE:
         with Image.open(SRC / rel) as im:
-            dest = OUT / rel
-            im.convert("RGB").save(dest, "WEBP", quality=quality, method=6)
-            print("encode", rel, f"q{quality}")
+            dest = OUT / out
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            im.convert(mode).save(dest, "WEBP", quality=quality, method=6)
+            print("encode", out, f"q{quality}")
 
     for rel, width in RESIZE:
         src = SRC / rel

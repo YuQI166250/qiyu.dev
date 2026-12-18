@@ -90,6 +90,8 @@
   window.seaClock = { at, untilNext, KEY, WORLD_KEY, mode: manual ? 'manual' : 'auto', initial, showDay, ensureDay, B612 };
 
   // 尽早开始下载首屏那个时间的插画（宽屏横图、窄屏或竖屏用手机竖图）
+  // 只有首页的海景是首屏主视觉，加 fetchpriority="high"；子页面顶部是矮横幅，不与字体/正文封面抢带宽
+  const isHome = location.pathname === '/' || location.pathname === '/index.html';
   const preload = (desktop, mobile, desktopSizes, mobileSizes) => {
     for (const [media, srcset, sizes] of [
       ['(min-width: 641px) and (min-aspect-ratio: 3/4)', desktop, desktopSizes || '(min-width: 1240px) 1260px, calc(100vw - 16px)'],
@@ -99,17 +101,18 @@
       link.rel = 'preload'; link.as = 'image'; link.media = media;
       link.setAttribute('imagesrcset', srcset);
       link.setAttribute('imagesizes', sizes);
-      link.setAttribute('fetchpriority', 'high');
+      if (isHome) link.setAttribute('fetchpriority', 'high');
       document.head.appendChild(link);
     }
   };
 
   if (initial === 'day') {
-    preload('/assets/hero/hero-seaside-desktop-1200.webp 1200w, /assets/hero/hero-seaside-desktop.webp 1774w', '/assets/hero/hero-seaside-mobile-crop.webp 665w');
+    if (isHome) preload('/assets/hero/hero-seaside-desktop-1200.webp 1200w, /assets/hero/hero-seaside-desktop.webp 1774w', '/assets/hero/hero-seaside-mobile-crop.webp 665w');
     return;
   }
   const root = document.documentElement;
   root.dataset.time = initial;
+  if (initial === 'night' || initial === 'b612') root.dataset.after = initial;
   root.classList.add('time-instant', 'time-boot'); // time-boot：海景先藏着，等这个时间的插画下载好
   if (initial === 'b612' && document.title) document.title = document.title.replace('海边小世界', '星空小世界');
   const themeMeta = document.querySelector && document.querySelector('meta[name="theme-color"]');

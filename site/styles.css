@@ -372,7 +372,7 @@ figure { margin: 0; }
   .site-header { padding: 14px 0; gap: 8px; }
   .wordmark { font-size: 21px; }
   .header-tools { gap: 0; }
-  .time-switch button { width: 33px; height: 40px; }
+  .time-switch button { width: 36px; height: 40px; }
   .time-switch [data-mode="auto"], .time-switch [data-time="b612"] { margin-left: 5px; }
   .time-switch [data-mode="auto"]::before, .time-switch [data-time="b612"]::before { left: -4px; }
   .wall-gull { left: 49.6%; top: 72.9%; width: 15%; }
@@ -389,6 +389,9 @@ figure { margin: 0; }
 
 @media (max-width: 380px) {
   .wordmark { font-size: 19px; }
+}
+@media (max-width: 350px) {
+  .time-switch button { width: 33px; }
 }
 
 /* ================= 博客 =================
@@ -808,15 +811,20 @@ figure { margin: 0; }
 .profile-card { padding: 0 20px 18px; overflow: hidden; text-align: center; }
 .profile-banner {
   position: relative; aspect-ratio: 10 / 3; margin: 0 -20px;
-  background: url(assets/decor/profile-header-day.webp) 50% 50% / cover no-repeat;
+  background: 50% 50% / cover no-repeat;
+}
+:root:is(:not([data-time]), [data-time="day"], .seen-day) .profile-banner {
+  background-image: url(assets/decor/profile-header-day.webp);
 }
 .profile-banner::before, .profile-banner::after {
   content: ""; position: absolute; inset: 0; background: 50% 50% / cover no-repeat;
   opacity: 0; transition: opacity var(--time-fade) ease-in-out;
 }
-.profile-banner::before { background-image: url(assets/decor/profile-header-dusk.webp); }
+:root:is([data-time="dusk"], .seen-dusk) .profile-banner::before {
+  background-image: url(assets/decor/profile-header-dusk.webp);
+}
 /* 夜晚那张叠一层淡淡的月光（长春花蓝到淡紫，滤色混合），深蓝变得通透，不再发闷 */
-.profile-banner::after {
+:root:is([data-time="night"], [data-after="night"]) .profile-banner::after {
   background-image: linear-gradient(160deg, rgb(150 176 255 / .5), rgb(206 186 255 / .38)), url(assets/decor/profile-header-night.webp);
   background-blend-mode: screen; filter: saturate(1.35);
 }
@@ -934,6 +942,7 @@ main { overflow-x: clip; }
    两层浪往左缓缓流（后浪慢、前浪快），帆船在浪上摇着来回漂，浪尖的光点一闪一闪，海鸥不时飞过 */
 .footer-wave-back { animation: wave-drift 46s linear infinite; }
 .footer-wave-front { animation: wave-drift 28s linear infinite; }
+.footer-sea.is-offscreen, .footer-sea.is-offscreen * { animation-play-state: paused !important; }
 @keyframes wave-drift { to { transform: translateX(-50%); } }
 @keyframes boat-drift { from { translate: 0 0; } to { translate: 140px 3px; } }
 .glint {
@@ -1542,7 +1551,7 @@ body::before {
   box-shadow: 0 10px 30px rgb(2 5 16 / .42), inset 0 1px 0 rgb(255 232 168 / .11);
 }
 :root[data-time="b612"] .side-title svg, :root[data-time="b612"] .read-more { color: #f1c971; }
-:root[data-time="b612"] .profile-banner::after {
+:root:is([data-time="b612"], [data-after="b612"]) .profile-banner::after {
   background-image: url(assets/decor/profile-header-b612.webp);
   background-blend-mode: normal;
   filter: none;
@@ -1636,7 +1645,6 @@ body::before {
     font-size: 11.5px; padding: 4px 12px; max-width: calc(100vw - 24px);
   }
 }
-.footer .decor-boat { transition: filter var(--time-fade) ease-in-out, opacity var(--time-fade) ease-in-out; }
 :root[data-time="b612"] :is(.wall-gull, .flying-gull, .decor-boat, .footer-gull, .water-hint) {
   opacity: 0; visibility: hidden; pointer-events: none;
 }
@@ -1660,9 +1668,9 @@ body::before {
 :root[data-time="b612"] .masthead .lead {
   text-shadow: 0 2px 16px rgb(6 11 28 / .82), 0 0 24px rgb(164 196 255 / .22);
 }
-:root[data-time="b612"] .intro.hero .nav,
+:root[data-time="b612"] .intro.hero .site-nav,
 :root[data-time="b612"] .intro.hero .site-search input,
-:root[data-time="b612"] .player-bar {
+:root[data-time="b612"] .site-header .sound-toggle {
   border-color: rgb(246 212 138 / .22);
   box-shadow: 0 10px 30px rgb(4 8 24 / .42), inset 0 1px 0 rgb(255 236 184 / .12);
 }

@@ -144,17 +144,22 @@
     const panel = form.querySelector('.search-results');
     if (!input || !panel) return;
     let active = -1;
+    input.setAttribute('aria-expanded', 'false');
+    const setOpen = (open) => {
+      panel.hidden = !open;
+      input.setAttribute('aria-expanded', String(open));
+    };
 
     function render() {
       const query = input.value.trim();
       active = -1;
-      if (!query || isGiftQuery(query)) { panel.hidden = true; panel.innerHTML = ''; return; }
-      if (!index) { panel.hidden = false; panel.innerHTML = '<p>正在翻找……</p>'; return; }
+      if (!query || isGiftQuery(query)) { setOpen(false); panel.innerHTML = ''; return; }
+      if (!index) { setOpen(true); panel.innerHTML = '<p>正在翻找……</p>'; return; }
       const results = search(query);
-      panel.hidden = false;
+      setOpen(true);
       panel.innerHTML = results.length
         ? results.map(({ post, words }) => `<a href="${post.url}"><strong>${mark(post.title, words)}</strong><span>${mark(snippet(post, words), words)}</span></a>`).join('')
-        : '<p>没有找到相关的文章，换个词试试？</p>';
+        : '<p>没有找到相关的内容，换个词试试？</p>';
     }
 
     function move(step) {
@@ -167,7 +172,7 @@
     }
 
     input.addEventListener('focus', () => {
-      if (isGiftQuery(input.value)) { panel.hidden = true; return; }
+      if (isGiftQuery(input.value)) { setOpen(false); return; }
       load().then(() => { if (input.value.trim()) render(); });
     });
     input.addEventListener('input', () => {
@@ -177,28 +182,32 @@
     input.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
-      else if (e.key === 'Escape') { panel.hidden = true; }
+      else if (e.key === 'Escape') { setOpen(false); }
       else if (e.key === 'Enter' && !e.isComposing && isGiftQuery(input.value)) {
         e.preventDefault();
-        panel.hidden = true;
+        setOpen(false);
         input.blur();
         showGiftBox();
       }
     });
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (isGiftQuery(input.value)) {
-        panel.hidden = true;
+        setOpen(false);
         input.blur();
         showGiftBox();
         return;
+      }
+      if (!index && input.value.trim()) {
+        await load();
+        render();
       }
       const target = panel.querySelector('a.is-active') || panel.querySelector('a');
       if (target) location.href = target.href;
     });
     // 点在搜索框外面时收起结果
-    document.addEventListener('pointerdown', (e) => { if (!form.contains(e.target)) panel.hidden = true; });
-    form.addEventListener('focusout', (e) => { if (!form.contains(e.relatedTarget)) panel.hidden = true; });
+    document.addEventListener('pointerdown', (e) => { if (!form.contains(e.target)) setOpen(false); });
+    form.addEventListener('focusout', (e) => { if (!form.contains(e.relatedTarget)) setOpen(false); });
   }
   document.querySelectorAll('.site-search').forEach(bindSearch);
 
@@ -301,7 +310,7 @@
     const giscusTheme = () => {
       const time = document.documentElement.dataset.time;
       if (location.protocol !== 'https:') return (time === 'night' || time === 'b612') ? 'dark' : 'light';
-      const file = { dusk: '/giscus-theme-dusk.css', night: '/giscus-theme-night.css', b612: '/giscus-theme-night.css' }[time] || '/giscus-theme.css';
+      const file = { dusk: '/giscus-theme-dusk.css', night: '/giscus-theme-night.css', b612: '/giscus-theme-b612.css' }[time] || '/giscus-theme.css';
       return new URL(file, location.origin).href;
     };
     // 切换海边时间时，已经加载好的评论区跟着换配色
@@ -399,5 +408,13 @@
     addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
     addEventListener('resize', update);
     update();
+  }
+
+  // ---------- 页脚水彩浪：离开屏幕时暂停 SVG 滤镜动画，省电省 GPU ----------
+  const footerSea = document.querySelector('.footer-sea');
+  if (footerSea && 'IntersectionObserver' in window) {
+    new IntersectionObserver((entries) => {
+      footerSea.classList.toggle('is-offscreen', !entries[entries.length - 1].isIntersecting);
+    }, { rootMargin: '120px 0px' }).observe(footerSea);
   }
 })();

@@ -18,14 +18,15 @@
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/styles.css?v=4f2bd620">
   <link rel="preload" href="/assets/fonts/title-font.woff" as="font" type="font/woff" crossorigin>
   <link rel="alternate" type="application/rss+xml" title="QIYU的海边小世界" href="/feed.xml">
-  <script src="/seaside-clock.js"></script>
-  <script src="/ambience.js" defer></script>
-  <script src="/seaside-time.js" defer></script>
-  <script src="/season.js" defer></script>
-  <script src="/blog.js" defer></script>
+  <script src="/seaside-clock.js?v=5c68c324"></script>
+  <script src="/ambience.js?v=58ecfa9b" defer></script>
+  <script src="/seaside-time.js?v=130b742f" defer></script>
+  <script src="/season.js?v=c195e02d" defer></script>
+  <script src="/blog.js?v=ece0aed2" defer></script>
 </head>
 <body class="">
   <a class="skip-link" href="#main">跳到正文</a>
@@ -79,7 +80,7 @@
         <!-- 站内搜索：第一次聚焦时才下载文章索引（search.json），结果在下方展开；由 blog.js 负责 -->
         <form class="site-search" role="search" action="/archives/">
           <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.6" cy="8.6" r="5.6"/><path d="m12.8 12.8 4.2 4.2"/></svg>
-          <input type="search" name="q" placeholder="搜索文章…" aria-label="搜索文章" autocomplete="off" spellcheck="false">
+          <input type="search" name="q" placeholder="搜索文章或小工具…" aria-label="搜索文章或小工具" autocomplete="off" spellcheck="false">
           <div class="search-results" hidden></div>
         </form>
         <nav class="site-nav" aria-label="主导航">
@@ -160,7 +161,7 @@
     <!-- 页脚海浪：两层半透明水彩浪以不同速度缓缓流动（浪形宽两倍、左右两半相同，循环时没有接缝），向下渐渐淡回纸面；
          帆船在前层浪上摇着慢慢漂，浪尖偶尔闪一点光，海鸥不时飞过。开启「减少动态效果」时全部静止 -->
     <div class="footer-sea" aria-hidden="true">
-      <img class="decor footer-gull" src="/assets/decor/seagull.png" width="143" height="82" alt="" loading="lazy" decoding="async">
+      <img class="decor footer-gull" src="/assets/decor/seagull.webp" width="143" height="82" alt="" loading="lazy" decoding="async">
       <svg class="footer-wave footer-wave-back" viewBox="0 0 2880 110" preserveAspectRatio="none">
         <defs>
           <linearGradient id="wave-back" x1="0" y1="0" x2="0" y2="1">
@@ -175,7 +176,7 @@
         <path d="M0 40 C 100.8 40 139.2 16 240 16 C 340.8 16 379.2 40 480 40 C 580.8 40 619.2 16 720 16 C 820.8 16 859.2 40 960 40 C 1060.8 40 1099.2 16 1200 16 C 1300.8 16 1339.2 40 1440 40 C 1540.8 40 1579.2 16 1680 16 C 1780.8 16 1819.2 40 1920 40 C 2020.8 40 2059.2 16 2160 16 C 2260.8 16 2299.2 40 2400 40 C 2500.8 40 2539.2 16 2640 16 C 2740.8 16 2779.2 40 2880 40 V110 H0Z" fill="url(#wave-back)" filter="url(#wash)"/>
         <path d="M0 40 C 100.8 40 139.2 16 240 16 C 340.8 16 379.2 40 480 40 C 580.8 40 619.2 16 720 16 C 820.8 16 859.2 40 960 40 C 1060.8 40 1099.2 16 1200 16 C 1300.8 16 1339.2 40 1440 40 C 1540.8 40 1579.2 16 1680 16 C 1780.8 16 1819.2 40 1920 40 C 2020.8 40 2059.2 16 2160 16 C 2260.8 16 2299.2 40 2400 40 C 2500.8 40 2539.2 16 2640 16 C 2740.8 16 2779.2 40 2880 40" fill="none" stroke="#1f6fa8" stroke-opacity=".12" stroke-width="1.2" filter="url(#wash)"/>
       </svg>
-      <img class="decor decor-boat" src="/assets/decor/sailboat.png" width="107" height="164" alt="" loading="lazy" decoding="async">
+      <img class="decor decor-boat" src="/assets/decor/sailboat.webp" width="107" height="164" alt="" loading="lazy" decoding="async">
       <svg class="footer-wave footer-wave-front" viewBox="0 0 2880 110" preserveAspectRatio="none">
         <defs>
           <linearGradient id="wave-front" x1="0" y1="0" x2="0" y2="1">

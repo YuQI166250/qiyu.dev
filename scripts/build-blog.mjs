@@ -21,7 +21,8 @@
 //   site/search.json（站内搜索索引）、site/feed.xml（RSS）、site/sitemap.xml 和 site/robots.txt（给搜索引擎）
 // 页头、页脚、侧栏的「关于我」卡片直接从 site/index.html 里取，首页改了这些，其他页面跟着变。
 import { readFile, writeFile, readdir, mkdir, rm } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { highlight } from './highlight.mjs';
@@ -46,7 +47,7 @@ const shareImageFor = (cover) => {
   const jpg = cover.replace(/\.[a-z]+$/i, '-share.jpg');
   return existsSync(path.join(SITE, jpg)) ? jpg : SHARE_IMAGE;
 };
-const shareTags = ({ path: url, title, description, image = SHARE_IMAGE, type = 'website', published }) => `
+const shareTags = ({ path: url, title, description, image = SHARE_IMAGE, type = 'website', published, updated }) => `
   <link rel="canonical" href="${SITE_URL}${url}">
   <meta property="og:type" content="${type}">
   <meta property="og:site_name" content="${SITE_NAME}">
@@ -57,13 +58,28 @@ const shareTags = ({ path: url, title, description, image = SHARE_IMAGE, type = 
   <meta property="og:image" content="${SITE_URL}${image}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">${published ? `
-  <meta property="article:published_time" content="${published}">` : ''}
+  <meta property="article:published_time" content="${published}">` : ''}${updated ? `
+  <meta property="article:modified_time" content="${updated}">` : ''}
   <meta name="twitter:card" content="summary_large_image">${type === 'article' ? `
   <script type="application/ld+json">${jsonLd({
     '@context': 'https://schema.org', '@type': 'BlogPosting', headline: title, description,
-    image: `${SITE_URL}${image}`, datePublished: published, mainEntityOfPage: `${SITE_URL}${url}`,
+    image: `${SITE_URL}${image}`, datePublished: published, ...(updated ? { dateModified: updated } : {}),
+    mainEntityOfPage: `${SITE_URL}${url}`,
     author: { '@type': 'Person', name: AUTHOR, url: `${SITE_URL}/` },
   })}</script>` : ''}`;
+// 静态资源版本号（按内容算 8 位哈希）：避免 GitHub Pages 缓存窗口内新 HTML 配到旧 CSS/JS
+const assetHashes = new Map();
+const assetUrl = (href) => {
+  if (!href || /^https?:/.test(href)) return href;
+  const clean = href.split(/[?#]/)[0];
+  const rel = clean.replace(/^\/+/, '');
+  if (!assetHashes.has(rel)) {
+    const file = path.join(SITE, rel);
+    assetHashes.set(rel, existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 8) : '');
+  }
+  const v = assetHashes.get(rel);
+  return v ? `${clean}?v=${v}` : clean;
+};
 // 结构化数据（JSON-LD）：告诉搜索引擎这是一篇博客文章；把 < 转义掉，标题里有 </script> 也不会断
 const jsonLd = (data) => JSON.stringify(data).replace(/</g, '\\u003c');
 const HOME_LIMIT = 10; // 首页最多列几篇，更早的去归档页看
@@ -339,14 +355,15 @@ function shellFrom(index) {
   <meta name="robots" content="noindex">` : ''}
   <title>${esc(title)}</title>${share ? shareTags({ description, ...share }) : ''}
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css">${[extraCss].flat().filter(Boolean).map((href) => `\n  <link rel="stylesheet" href="${href}">`).join('')}
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="${assetUrl('/styles.css')}">${[extraCss].flat().filter(Boolean).map((href) => `\n  <link rel="stylesheet" href="${assetUrl(href)}">`).join('')}
   <link rel="preload" href="/assets/fonts/title-font.woff" as="font" type="font/woff" crossorigin>
   <link rel="alternate" type="application/rss+xml" title="${SITE_NAME}" href="/feed.xml">
-  <script src="/seaside-clock.js"></script>
-  <script src="/ambience.js" defer></script>
-  <script src="/seaside-time.js" defer></script>
-  <script src="/season.js" defer></script>
-  <script src="/blog.js" defer></script>${extraJs ? `\n  <script src="${extraJs}" defer></script>` : ''}
+  <script src="${assetUrl('/seaside-clock.js')}"></script>
+  <script src="${assetUrl('/ambience.js')}" defer></script>
+  <script src="${assetUrl('/seaside-time.js')}" defer></script>
+  <script src="${assetUrl('/season.js')}" defer></script>
+  <script src="${assetUrl('/blog.js')}" defer></script>${extraJs ? `\n  <script src="${assetUrl(extraJs)}" defer></script>` : ''}
 </head>
 <body class="${bodyClass}">
   <a class="skip-link" href="#main">跳到正文</a>
@@ -423,7 +440,8 @@ const homeList = posts.length
 let home = index
   .replace(/<!-- blog:posts -->[\s\S]*?<!-- \/blog:posts -->/, `<!-- blog:posts -->\n${homeList}\n<!-- /blog:posts -->`)
   .replace(/<!-- blog:side -->[\s\S]*?<!-- \/blog:side -->/, `<!-- blog:side -->\n${side}\n<!-- /blog:side -->`)
-  .replace(/<a href="\/"( aria-current="page")?><svg/, '<a href="/" aria-current="page"><svg');
+  .replace(/<a href="\/"( aria-current="page")?><svg/, '<a href="/" aria-current="page"><svg')
+  .replace(/(<(?:link[^>]+href|script[^>]+src)=")([^"?#]+\.(?:css|js))(?:\?v=[0-9a-f]+)?(")/g, (_, pre, file, end) => `${pre}${assetUrl(file)}${end}`);
 await writeFile(indexFile, crlf ? home.replace(/\n/g, '\r\n') : home);
 
 // 文章页
@@ -456,7 +474,7 @@ ${GISCUS.repoId && GISCUS.categoryId ? `<section class="page-card comments" id="
   <div class="giscus"></div>
 </section>` : ''}`;
   await write(`posts/${p.slug}/index.html`, page({ title: `${p.title} · ${TAB_NAME}`, description: p.summary, nav: '', main, side: tocCard(p.toc) || side, bodyClass: 'is-post',
-    share: { path: p.url, title: p.title, image: shareImageFor(p.cover), type: 'article', published: p.date } }));
+    share: { path: p.url, title: p.title, image: shareImageFor(p.cover), type: 'article', published: p.date, updated: p.updated } }));
 }
 
 // 归档：按年份
@@ -730,10 +748,15 @@ await write('search.json', JSON.stringify([
   })),
 ]));
 
-// RSS
+// RSS（附带完整正文 content:encoded，方便阅读器直接全文阅读）
 const rfc822 = (d) => new Date(`${d}T00:00:00+08:00`).toUTCString();
+const rssHtml = (p) => {
+  const cover = p.cover ? `<p><img src="${ORIGIN}${p.cover}" alt="${esc(p.title)}"></p>\n` : '';
+  const body = p.html.replace(/(src|href)="\/(?!\/)/g, `$1="${ORIGIN}/`);
+  return (cover + body).replace(/]]>/g, ']]]]><![CDATA[>');
+};
 await write('feed.xml', `<?xml version="1.0" encoding="utf-8"?>
-<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
 <channel>
   <title>${SITE_NAME}</title>
   <link>${ORIGIN}/</link>
@@ -747,6 +770,7 @@ ${posts.slice(0, 20).map((p) => `  <item>
     <pubDate>${rfc822(p.date)}</pubDate>
     <category>${esc(p.category)}</category>
     <description>${esc(p.summary)}</description>
+    <content:encoded><![CDATA[${rssHtml(p)}]]></content:encoded>
   </item>`).join('\n')}
 </channel>
 </rss>

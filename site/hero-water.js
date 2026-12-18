@@ -41,7 +41,7 @@
 
   let canvas, gl, program, uniforms, textures;
   let scene = null, sceneKey = '';
-  let W = 0, H = 0, cur, prev, waterMask, waveBytes;
+  let W = 0, H = 0, cur, prev, waterMask, waveBytes, waveActive = false, waveTexAlloc = false;
   let running = false, visible = false, raf = 0, last = 0, acc = 0, time = 0, frameCount = 0;
   let lastPointer = null, pulseUntil = 0;
   let layerSrc = { dusk: '', night: '' }; // 已经传进纹理的黄昏、夜晚图片地址
@@ -133,56 +133,91 @@
       color += uGlint * s;
       color *= 1.0 + 0.03 * swell * m;
 
-      // 远处山坡灯塔：轻柔的暖金色体积光雾与海湾波光（避免过曝刺眼）
-      float beaconOn = uWeights.z + uWeights.y * 0.26 + uBeaconPulse * (1.0 - uWeights.z * 0.55);
+      // 远处山坡灯塔：柔和的菲涅尔双面旋转光束、面向视角时的灯室星芒，以及海湾波光倒影
+      float beaconOn = uWeights.z + uWeights.y * 0.42 + uBeaconPulse * (1.0 - uWeights.z * 0.45);
       if (uLighthouse.w > 0.5 && beaconOn > 0.005) {
         vec2 ld = vec2((uv.x - uLighthouse.x) * uLighthouse.z, uv.y - uLighthouse.y);
         float lDist = length(ld);
-        float phi = t * 0.65 + 1.45;
+        float phi = t * 0.55 + 1.45;
         float bx = cos(phi);
         float bz = sin(phi);
+        float pulseBoost = 1.0 + uBeaconPulse * 0.65;
 
-        vec2 bDir = normalize(vec2(bx >= 0.0 ? 1.0 : -1.0, -0.07));
-        float sideFade = smoothstep(0.05, 0.38, abs(bx));
-        float along = dot(ld, bDir) / mix(0.36, 1.0, abs(bx));
-        float perp = length(ld - bDir * max(dot(ld, bDir), 0.0));
-        float width = 0.012 + 0.105 * max(along, 0.0);
-        float k = perp / width;
-        float cone = exp(-k * k);
-        float coneCore = exp(-k * k * 3.2) * 0.35;
-        float reach = exp(-max(along, 0.0) * 1.45) * smoothstep(0.0, 0.022, along);
+        // 海雾质感：光束扫过夜空和云层时带出淡淡的水彩薄雾层次
+        float airMist = 0.80 + 0.28 * noise(uv * vec2(10.0, 15.0) + vec2(t * 0.025, -t * 0.012));
+        float cloudCatch = 0.86 + 0.34 * dot(color, vec3(0.30, 0.38, 0.32));
+        float skyLift = mix(0.45, 1.0, smoothstep(0.0, 0.45, layers.b));
 
-        // 背面较轻的对称余光，保持旋转的连续感
-        float alongBack = dot(ld, -bDir) / mix(0.36, 1.0, abs(bx));
-        float perpBack = length(ld + bDir * max(dot(ld, -bDir), 0.0));
-        float wBack = 0.013 + 0.095 * max(alongBack, 0.0);
-        float kb = perpBack / wBack;
-        float backBeam = exp(-kb * kb) * exp(-max(alongBack, 0.0) * 2.2) * smoothstep(0.0, 0.022, alongBack) * 0.28;
+        // 主光束（随 3D 旋转平滑透视缩放；面向海湾时略微贴近海面，背向时掠过云端）
+        float sideFade = smoothstep(0.04, 0.34, abs(bx));
+        float proj = mix(0.28, 1.0, abs(bx));
+        vec2 bDir = normalize(vec2(bx >= 0.0 ? 1.0 : -1.0, -0.055 + 0.032 * bz));
+        float dMain = dot(ld, bDir);
+        float along = dMain / proj;
+        float perp = length(ld - bDir * max(dMain, 0.0));
+        float spread = 0.011 + (0.088 + 0.035 * (1.0 - abs(bx))) * max(along, 0.0);
+        float k = perp / spread;
+        float coneCore = exp(-k * k * 4.5);
+        float coneMid = exp(-k * k * 1.15);
+        float coneSoft = exp(-k * k * 0.36);
+        float originFade = smoothstep(0.003, 0.032, along);
+        float mainReach = exp(-max(along, 0.0) * 1.18) * originFade;
+        float frontVis = mix(0.46, 1.0, smoothstep(-0.75, 0.45, bz));
+        float mainCore = coneCore * mainReach * sideFade * frontVis;
+        float mainBody = (coneMid * 0.72 + coneSoft * 0.28) * mainReach * sideFade * frontVis;
 
-        float dirVis = mix(0.34, 1.0, smoothstep(-0.65, 0.45, bz));
-        float airMist = 0.78 + 0.34 * noise(uv * vec2(12.0, 18.0) + vec2(t * 0.02, -t * 0.01));
-        float skyScatter = mix(0.35, 1.0, smoothstep(0.0, 0.55, layers.b));
-        float cloudCatch = 0.84 + 0.32 * dot(color, vec3(0.3, 0.4, 0.3));
-        float beam = ((cone * 0.65 + coneCore) * reach + backBeam) * sideFade * dirVis * airMist * skyScatter * cloudCatch;
+        // 背面副光束（180° 对称菲涅尔透镜余光，让旋转连贯自然）
+        vec2 bDirBack = normalize(vec2(bx >= 0.0 ? -1.0 : 1.0, -0.055 - 0.032 * bz));
+        float dBack = dot(ld, bDirBack);
+        float alongBack = dBack / proj;
+        float perpBack = length(ld - bDirBack * max(dBack, 0.0));
+        float spreadBack = 0.012 + 0.095 * max(alongBack, 0.0);
+        float kb = perpBack / spreadBack;
+        float backReach = exp(-max(alongBack, 0.0) * 1.65) * smoothstep(0.004, 0.034, alongBack);
+        float backVis = mix(0.42, 0.92, smoothstep(-0.75, 0.45, -bz));
+        float backBeam = (exp(-kb * kb * 1.25) * 0.65 + exp(-kb * kb * 0.4) * 0.25) * backReach * sideFade * backVis * 0.44;
 
+        float beamMist = airMist * cloudCatch * skyLift;
+        float totalBody = (mainBody + backBeam) * beamMist;
+        float totalCore = mainCore * (0.85 + 0.22 * airMist) * skyLift;
+
+        // 灯室核心与正对视角时的柔和菲涅尔闪光（横纵细星芒 + 暖金光晕）
         float bzPos = max(0.0, bz);
         float flash = bzPos * bzPos * bzPos;
-        float pulseBoost = 1.0 + uBeaconPulse * 0.5;
-        float core = (exp(-lDist * lDist * 1400.0) * 0.13 + exp(-lDist * lDist * 220.0) * (0.07 + 0.10 * flash)) * pulseBoost;
+        float peakFlash = flash * bzPos * bzPos;
+        float lanternCore = exp(-lDist * lDist * 2600.0) * (0.34 + 0.30 * flash);
+        float lanternGlow = exp(-lDist * lDist * 320.0) * (0.16 + 0.22 * flash) + exp(-lDist * lDist * 65.0) * (0.05 + 0.09 * flash);
+        // 旋转扫过正前方时的细腻光学星芒
+        float hRay = exp(-abs(ld.y) * 155.0) * exp(-abs(ld.x) * 10.5);
+        float vRay = exp(-abs(ld.x) * 175.0) * exp(-abs(ld.y) * 26.0);
+        float starFlare = (hRay * 0.34 + vRay * 0.16) * (0.18 + 0.82 * peakFlash + uBeaconPulse * 0.6);
 
-        vec3 warmLight = vec3(1.0, 0.85, 0.52);
-        vec3 coreLight = vec3(1.0, 0.90, 0.64);
-        float beamAmt = clamp(beam * 0.24 * beaconOn * pulseBoost, 0.0, 0.24);
-        color = mix(color, max(color, warmLight), beamAmt * 0.48) + warmLight * (beamAmt * 0.15 * (1.0 - color * 0.65));
-        color += coreLight * clamp(core * beaconOn, 0.0, 0.26) * (1.0 - color * 0.72);
+        vec3 beamWarm = vec3(1.0, 0.84, 0.46);
+        vec3 coreCream = vec3(1.0, 0.94, 0.72);
+        vec3 haloGold = vec3(1.0, 0.82, 0.44);
 
-        float baySweep = smoothstep(-0.10, -0.68, bx) * smoothstep(-0.4, 0.6, bz);
-        float waterX = 0.78 + bx * 0.14;
-        float bxOff = (uv.x - waterX) / 0.095;
-        float byOff = (uv.y - 0.56) / 0.07;
+        // 柔光滤色叠法：保留水彩底色的同时把深蓝夜空微微染暖，明亮通透但绝不死白刺眼
+        float bodyAmt = clamp(totalBody * 0.46 * beaconOn * pulseBoost, 0.0, 0.48);
+        float coreAmt = clamp(totalCore * 0.34 * beaconOn * pulseBoost, 0.0, 0.36);
+        color = mix(color, max(color, beamWarm), bodyAmt * 0.34);
+        color += (beamWarm * bodyAmt * 0.72 + coreCream * coreAmt) * (1.0 - color * 0.55);
+
+        float glowAmt = clamp(lanternGlow * beaconOn * pulseBoost, 0.0, 0.42);
+        float coreLightAmt = clamp((lanternCore + starFlare) * beaconOn * pulseBoost, 0.0, 0.58);
+        color += haloGold * glowAmt * (1.0 - color * 0.58);
+        color += coreCream * coreLightAmt * (1.0 - color * 0.62);
+
+        // 海湾水面反光：光束向左扫过海湾时照亮波光，灯塔正下方海面常驻一点微弱倒影
+        float baySweep = smoothstep(-0.08, -0.72, bx) * smoothstep(-0.35, 0.65, bz);
+        float waterX = 0.77 + bx * 0.16;
+        float bxOff = (uv.x - waterX) / 0.11;
+        float byOff = (uv.y - 0.56) / 0.08;
         float bayZone = exp(-(bxOff * bxOff + byOff * byOff));
-        float waveGlint = (0.35 + 0.85 * max(lit, 0.0) + 1.1 * s) * m;
-        color += vec3(1.0, 0.84, 0.50) * bayZone * baySweep * waveGlint * beaconOn * 0.32;
+        float underX = (uv.x - uLighthouse.x) / 0.045;
+        float underY = (uv.y - 0.57) / 0.13;
+        float steadyRefl = exp(-(underX * underX + underY * underY)) * (0.28 + 0.25 * flash);
+        float waveGlint = (0.38 + 0.90 * max(lit, 0.0) + 1.25 * s) * m;
+        color += vec3(1.0, 0.85, 0.52) * (bayZone * baySweep * 0.46 + steadyRefl * 0.18) * waveGlint * beaconOn * pulseBoost;
       }
 
       gl_FragColor = vec4(color, 1.0);
@@ -344,7 +379,9 @@
     cur = new Float32Array(W * H);
     prev = new Float32Array(W * H);
     waveBytes = new Uint8Array(W * H * 4).fill(128);
-    uploadWave();
+    waveActive = false;
+    waveTexAlloc = false;
+    uploadWave(true);
 
     gl.uniform1f(uniforms.uHorizon, def.horizon);
     gl.uniform4fv(uniforms.uBoat, def.boat);
@@ -464,37 +501,58 @@
 
   // ---------- 波动模拟（同 lab/sea） ----------
   function step() {
+    let maxAbs = 0;
     for (let y = 1; y < H - 1; y++) {
       for (let x = 1, i = y * W + 1; x < W - 1; x++, i++) {
-        const v = (cur[i - 1] + cur[i + 1] + cur[i - W] + cur[i + W]) * 0.5 - prev[i];
-        prev[i] = v * DAMPING * waterMask[i];
+        const v = ((cur[i - 1] + cur[i + 1] + cur[i - W] + cur[i + W]) * 0.5 - prev[i]) * DAMPING * waterMask[i];
+        prev[i] = v;
+        const a = v < 0 ? -v : v;
+        if (a > maxAbs) maxAbs = a;
       }
     }
     const t = cur; cur = prev; prev = t;
+    if (maxAbs < 0.002) {
+      cur.fill(0);
+      prev.fill(0);
+      waveBytes.fill(128);
+      waveActive = false;
+      uploadWave();
+    }
   }
 
-  function uploadWave() {
-    for (let y = 1; y < H - 1; y++) {
-      for (let x = 1, i = y * W + 1; x < W - 1; x++, i++) {
-        waveBytes[i * 4] = 128 + Math.max(-127, Math.min(127, (cur[i + 1] - cur[i - 1]) * 42));
-        waveBytes[i * 4 + 1] = 128 + Math.max(-127, Math.min(127, (cur[i + W] - cur[i - W]) * 42));
+  function uploadWave(alloc = false) {
+    if (waveActive) {
+      for (let y = 1; y < H - 1; y++) {
+        for (let x = 1, i = y * W + 1; x < W - 1; x++, i++) {
+          waveBytes[i * 4] = 128 + Math.max(-127, Math.min(127, (cur[i + 1] - cur[i - 1]) * 42));
+          waveBytes[i * 4 + 1] = 128 + Math.max(-127, Math.min(127, (cur[i + W] - cur[i - W]) * 42));
+        }
       }
     }
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, textures.wave);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, waveBytes);
+    if (alloc || !waveTexAlloc) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, waveBytes);
+      waveTexAlloc = true;
+    } else {
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, waveBytes);
+    }
   }
 
   function disturb(gx, gy, radius, amount) {
     const r = Math.ceil(radius);
+    let hit = false;
     for (let y = Math.max(1, Math.floor(gy - r)); y <= Math.min(H - 2, Math.ceil(gy + r)); y++) {
       for (let x = Math.max(1, Math.floor(gx - r)); x <= Math.min(W - 2, Math.ceil(gx + r)); x++) {
         const dist = Math.hypot(x - gx, y - gy);
         if (dist > radius) continue;
         const i = y * W + x;
+        if (waterMask[i] <= 0) continue;
         cur[i] += amount * 0.5 * (1 + Math.cos(Math.PI * dist / radius)) * waterMask[i];
+        hit = true;
       }
     }
+    if (hit) waveActive = true;
   }
 
   function toGrid(clientX, clientY) {
@@ -552,13 +610,17 @@
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     time += dt;
-    acc += dt;
-    let n = 0;
-    while (acc >= STEP && n < 4) { step(); acc -= STEP; n++; }
-    if (n === 4) acc = 0;
+    if (waveActive) {
+      acc += dt;
+      let n = 0;
+      while (acc >= STEP && n < 4 && waveActive) { step(); acc -= STEP; n++; }
+      if (n === 4) acc = 0;
+    } else {
+      acc = 0;
+    }
     // 触屏设备隔帧绘制（约 30 帧），海面流动很慢，看不出差别
     if (coarse && (frameCount++ & 1)) return;
-    uploadWave();
+    if (waveActive) uploadWave();
     render();
   }
 
@@ -680,7 +742,7 @@
   if (!reduceMotion.matches) whenSettled(() => { if (!reduceMotion.matches && !canvas) startWhenSeaside(); });
 })();
 
-// 偶尔飞过的海鸥：复用 assets/decor/seagull.png，只在天空右侧出现，
+// 偶尔飞过的海鸥：复用 assets/decor/seagull.webp，只在天空右侧出现，
 // 从枝叶后面「钻出」或飞回枝叶后面，避免从前景树叶上方穿过。
 (() => {
   'use strict';
@@ -690,23 +752,36 @@
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   if (!figure || !img || !Element.prototype.animate) return;
 
+  const GULL_SRC = 'assets/decor/seagull.webp';
   const gull = document.createElement('img');
   gull.className = 'flying-gull';
-  gull.src = 'assets/decor/seagull.png';
+  gull.decoding = 'async';
   gull.alt = '';
   gull.setAttribute('aria-hidden', 'true');
   figure.appendChild(gull);
 
-  let visible = false, timer = 0, flight = null;
+  let visible = false, timer = 0, flight = null, srcReady = false;
   const rand = (a, b) => a + Math.random() * (b - a);
+  const isB612 = () => document.documentElement.dataset.time === 'b612';
+  const canFly = () => visible && !document.hidden && !reduceMotion.matches && !isB612();
 
   function schedule(delay) {
     clearTimeout(timer);
+    timer = 0;
+    if (!canFly() || flight) return;
     timer = setTimeout(fly, delay);
   }
 
   function fly() {
-    if (!visible || document.hidden || reduceMotion.matches || document.documentElement.dataset.time === 'b612') { schedule(4000); return; }
+    timer = 0;
+    if (!canFly()) return;
+    if (!srcReady) {
+      if (!gull.getAttribute('src')) {
+        gull.addEventListener('load', () => { srcReady = true; schedule(300); }, { once: true });
+        gull.src = GULL_SRC;
+      }
+      return;
+    }
     const w = figure.clientWidth, h = figure.clientHeight;
     const mobile = img.currentSrc.includes('mobile');
     const size = mobile ? 22 : Math.max(26, Math.min(38, w * 0.032));
@@ -735,9 +810,13 @@
   }
 
   function update() {
-    const active = visible && !document.hidden && !reduceMotion.matches;
-    if (flight) active ? flight.play() : flight.pause();
-    if (!active && reduceMotion.matches && flight) { flight.cancel(); flight = null; }
+    const active = canFly();
+    if (flight) {
+      if (reduceMotion.matches || isB612()) { flight.cancel(); flight = null; }
+      else active ? flight.play() : flight.pause();
+    }
+    if (!active) { clearTimeout(timer); timer = 0; }
+    else if (!flight && !timer) schedule(rand(3000, 6000));
   }
 
   new IntersectionObserver((entries) => {
@@ -746,6 +825,5 @@
   }).observe(figure);
   document.addEventListener('visibilitychange', update);
   reduceMotion.addEventListener('change', update);
-
-  schedule(rand(3000, 6000));
+  new MutationObserver(update).observe(document.documentElement, { attributes: true, attributeFilter: ['data-time'] });
 })();

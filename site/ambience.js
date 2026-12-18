@@ -44,8 +44,11 @@
   const figure = document.querySelector('.panorama');
   let timeMix = TIME_MIX.day;
 
-  let ctx = null, master = null, buses = null, tones = null, layers = null, echo = null, buffers = null, loading = null;
-  let wanted = false, started = false;
+  let ctx = null, master = null, buses = null, tones = null, layers = null, echo = null, starReady = false;
+  const buffers = { waves: null, wind: null, gulls: null };
+  const loading = { waves: null, wind: null, gulls: null };
+  const hasAudio = () => Boolean(buffers.wind || buffers.waves);
+  let wanted = false;
   let timers = [], suspendTimer = 0, lastGull = -1, retryArmed = false;
   const KEY = 'seaside-sound';
   const remember = (on) => { try { if (on) sessionStorage.setItem(KEY, '1'); else sessionStorage.removeItem(KEY); } catch (err) { /* 无痕模式等：不记 */ } };
@@ -62,10 +65,15 @@
   }
   function savePos() {
     if (!clock || !layers || !ctx) return;
-    const now = ctx.currentTime, at = (k) => wrap(clock[k].off + (now - clock.t0) * clock[k].rate, clock[k].len);
+    const now = ctx.currentTime;
+    const at = (k) => (clock[k] ? wrap(clock[k].off + (now - clock[k].t0) * clock[k].rate, clock[k].len) : undefined);
     const v = {
       at: Date.now(), near: at('near'), far: at('far'), wind: at('wind'),
-      gain: { near: layers.nearGain.gain.value, far: layers.farGain.gain.value, wind: layers.windGain.gain.value },
+      gain: {
+        near: layers.nearGain ? layers.nearGain.gain.value : undefined,
+        far: layers.farGain ? layers.farGain.gain.value : undefined,
+        wind: layers.windGain ? layers.windGain.gain.value : undefined,
+      },
     };
     try { sessionStorage.setItem(POS_KEY, JSON.stringify(v)); } catch (err) { /* 不记也没关系 */ }
   }
@@ -131,6 +139,12 @@
     }
   }
 
+  function lowpass(hz) {
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.value = hz; f.Q.value = -3; // Q 以 dB 计，约等于巴特沃斯
+    return f;
+  }
+
   function buildGraph() {
     master = ctx.createGain();
     master.gain.value = 0;
@@ -143,24 +157,30 @@
     buses.star = ctx.createGain();
     buses.star.gain.value = timeMix.star;
     // 随时间变化的低通：海浪一级；海风两级串联，坡度更陡，夜里能把鸟鸣压干净
-    const lowpass = (hz) => {
-      const f = ctx.createBiquadFilter();
-      f.type = 'lowpass'; f.frequency.value = hz; f.Q.value = -3; // Q 以 dB 计，约等于巴特沃斯
-      return f;
-    };
     tones = { waves: [lowpass(timeMix.wavesTone)], wind: [lowpass(timeMix.windTone), lowpass(timeMix.windTone)] };
     buses.waves.connect(tones.waves[0]).connect(master);
     buses.wind.connect(tones.wind[0]).connect(tones.wind[1]).connect(master);
     buses.gulls.connect(master);
     buses.star.connect(master);
-    // 海鸥的空间余响：叫声停下后还有一点在海湾上空散开的尾音，不会戛然而止
+    if (timeMix.star > 0.01) ensureStarGraph();
+  }
+
+  // 海鸥的空间余响：叫声停下后还有一点在海湾上空散开的尾音，真正叫第一声时再建（夜里和 B-612 省掉混响运算）
+  function ensureGullEcho() {
+    if (echo || !ctx || !buses) return echo;
     echo = ctx.createConvolver();
     echo.buffer = airImpulse(2.8);
     const echoTone = ctx.createBiquadFilter(), echoGain = ctx.createGain();
     echoTone.type = 'lowpass'; echoTone.frequency.value = 2400;
     echoGain.gain.value = 0.45;
     echo.connect(echoTone).connect(echoGain).connect(buses.gulls);
-    // B-612 专属：极轻的深空星尘混响 + 柔和的纯五度和弦呼吸底噪（仅随 buses.star 出现，绝无海浪声）
+    return echo;
+  }
+
+  // B-612 专属：极轻的深空星尘混响 + 柔和的纯五度和弦呼吸底噪（进入 B-612 时才创建，海边模式不占 CPU）
+  function ensureStarGraph() {
+    if (starReady || !ctx || !buses) return;
+    starReady = true;
     const starEcho = ctx.createConvolver();
     starEcho.buffer = airImpulse(4.2);
     const starEchoTone = lowpass(2600), starEchoGain = ctx.createGain();
@@ -222,56 +242,60 @@
   }
 
   function startLayers() {
-    started = true;
-    const { waves, wind } = buffers;
+    if (!layers) layers = { nearGain: null, farGain: null, windGain: null, windPan: null };
+    if (!clock) clock = {};
     // 起点：换页接着放时按上一页离开时的位置 + 经过的时间；否则随机
     const gone = savedPos ? (Date.now() - savedPos.at) / 1000 : 0;
-    const from = (k, rate, len) => (savedPos ? wrap(savedPos[k] + gone * rate, len) : rand(0, len));
-    clock = {
-      t0: ctx.currentTime,
-      near: { off: from('near', 1, LOOPS.waves), rate: 1, len: LOOPS.waves },
-      far: { off: from('far', 0.91, LOOPS.waves), rate: 0.91, len: LOOPS.waves },
-      wind: { off: from('wind', 1, LOOPS.wind), rate: 1, len: LOOPS.wind },
-    };
-    // 近处的浪：原速
-    const nearGain = ctx.createGain(), nearPan = panner(-0.12);
-    loop(waves, LOOPS.waves, 1, clock.near.off).connect(nearGain);
-    nearGain.connect(nearPan).connect(buses.waves);
-    // 远一点的浪：稍慢、更闷、更轻，和近处错开；两层周期不同，组合起来很久都不会重复
-    const farGain = ctx.createGain(), farPan = panner(0.35), farTone = ctx.createBiquadFilter();
-    farTone.type = 'lowpass'; farTone.frequency.value = 1300;
-    farGain.gain.value = 0.5;
-    loop(waves, LOOPS.waves, 0.91, clock.far.off).connect(farTone);
-    farTone.connect(farGain).connect(farPan).connect(buses.waves);
-    // 海风
-    const windGain = ctx.createGain(), windPan = panner(0);
-    windGain.gain.value = 0.8;
-    loop(wind, LOOPS.wind, 1, clock.wind.off).connect(windGain);
-    windGain.connect(windPan).connect(buses.wind);
-    // 起伏的音量也从上一页离开时的样子接着漂，不会一换页强弱就跳一下
-    if (savedPos && savedPos.gain) {
-      nearGain.gain.value = savedPos.gain.near;
-      farGain.gain.value = savedPos.gain.far;
-      windGain.gain.value = savedPos.gain.wind;
+    const from = (k, rate, len) => (savedPos && Number.isFinite(savedPos[k]) ? wrap(savedPos[k] + gone * rate, len) : rand(0, len));
+    if (buffers.waves && !layers.nearGain) {
+      const now = ctx.currentTime;
+      clock.near = { t0: now, off: from('near', 1, LOOPS.waves), rate: 1, len: LOOPS.waves };
+      clock.far = { t0: now, off: from('far', 0.91, LOOPS.waves), rate: 0.91, len: LOOPS.waves };
+      // 近处的浪：原速
+      const nearGain = ctx.createGain(), nearPan = panner(-0.12);
+      loop(buffers.waves, LOOPS.waves, 1, clock.near.off).connect(nearGain);
+      nearGain.connect(nearPan).connect(buses.waves);
+      // 远一点的浪：稍慢、更闷、更轻，和近处错开；两层周期不同，组合起来很久都不会重复
+      const farGain = ctx.createGain(), farPan = panner(0.35), farTone = ctx.createBiquadFilter();
+      farTone.type = 'lowpass'; farTone.frequency.value = 1300;
+      farGain.gain.value = 0.5;
+      loop(buffers.waves, LOOPS.waves, 0.91, clock.far.off).connect(farTone);
+      farTone.connect(farGain).connect(farPan).connect(buses.waves);
+      if (savedPos && savedPos.gain) {
+        if (Number.isFinite(savedPos.gain.near)) nearGain.gain.value = savedPos.gain.near;
+        if (Number.isFinite(savedPos.gain.far)) farGain.gain.value = savedPos.gain.far;
+      }
+      layers.nearGain = nearGain;
+      layers.farGain = farGain;
     }
-
-    layers = { nearGain, farGain, windGain, windPan };
+    if (buffers.wind && !layers.windGain) {
+      clock.wind = { t0: ctx.currentTime, off: from('wind', 1, LOOPS.wind), rate: 1, len: LOOPS.wind };
+      const windGain = ctx.createGain(), windPan = panner(0);
+      windGain.gain.value = 0.8;
+      loop(buffers.wind, LOOPS.wind, 1, clock.wind.off).connect(windGain);
+      windGain.connect(windPan).connect(buses.wind);
+      if (savedPos && savedPos.gain && Number.isFinite(savedPos.gain.wind)) windGain.gain.value = savedPos.gain.wind;
+      layers.windGain = windGain;
+      layers.windPan = windPan;
+    }
   }
 
   // 起伏、海鸥与星空铃声用定时器驱动；静音或页面隐藏时全部停掉，回来再重新排
   function animate() {
     stopTimers();
     if (!layers) return;
-    drift(layers.nearGain.gain, 0.8, 1, [6, 12], 2.5);
-    drift(layers.farGain.gain, 0.35, 0.6, [7, 14], 3);
-    drift(layers.windGain.gain, 0.45, 1, [5, 11], 3.5);
-    if (layers.windPan.pan) drift(layers.windPan.pan, -0.35, 0.35, [8, 16], 5);
+    if (layers.nearGain) drift(layers.nearGain.gain, 0.8, 1, [6, 12], 2.5);
+    if (layers.farGain) drift(layers.farGain.gain, 0.35, 0.6, [7, 14], 3);
+    if (layers.windGain) drift(layers.windGain.gain, 0.45, 1, [5, 11], 3.5);
+    if (layers.windPan && layers.windPan.pan) drift(layers.windPan.pan, -0.35, 0.35, [8, 16], 5);
     timers.push(setTimeout(gull, rand(5, 12) * 1000));
     timers.push(setTimeout(starChime, rand(1.4, 3.2) * 1000));
   }
 
   function starPluck(freq, delay = 0, amp = rand(0.028, 0.048)) {
-    if (!ctx || !buses || !buses.starEcho) return;
+    if (!ctx || !buses) return;
+    ensureStarGraph();
+    if (!buses.starEcho) return;
     const t0 = ctx.currentTime + 0.04 + delay;
     const dur = rand(2.8, 4.4);
     const osc = ctx.createOscillator(), over = ctx.createOscillator();
@@ -294,7 +318,7 @@
   }
 
   function starChime() {
-    if (!ctx || ctx.state !== 'running' || !buffers) return;
+    if (!ctx || ctx.state !== 'running' || !hasAudio()) return;
     if (Math.random() >= timeMix.star) {
       timers.push(setTimeout(starChime, rand(3, 6) * 1000));
       return;
@@ -309,6 +333,7 @@
   }
 
   function cryOnce() {
+    if (!buffers.gulls) return 0;
     let i;
     do { i = Math.floor(Math.random() * GULLS.length); } while (i === lastGull && GULLS.length > 1);
     lastGull = i;
@@ -334,15 +359,17 @@
     }
     src.connect(tone).connect(g).connect(pan);
     pan.connect(buses.gulls);
-    pan.connect(echo);
+    const rev = ensureGullEcho();
+    if (rev) pan.connect(rev);
     src.start(t0, at, len);
     return dur;
   }
 
   function gull() {
-    if (!ctx || ctx.state !== 'running' || !buffers) return;
+    if (!ctx || ctx.state !== 'running' || !hasAudio()) return;
     // 夜里不叫；黄昏按比例偶尔叫一声。隔一阵再看看，时间换回白天后海鸥会回来
-    if (Math.random() >= timeMix.gullRate) {
+    if (Math.random() >= timeMix.gullRate || !buffers.gulls) {
+      if (timeMix.gullRate > 0 && !buffers.gulls) ensureTrack('gulls').catch(() => {});
       timers.push(setTimeout(gull, rand(mix.gullGap[0], mix.gullGap[1]) * 1000));
       return;
     }
@@ -365,9 +392,18 @@
 
   function followTime() {
     const w = window.seaTime && window.seaTime.weights;
-    if (!w) return;
-    timeMix = blend(w);
+    timeMix = w ? blend(w) : (TIME_MIX[document.documentElement.dataset.time] || TIME_MIX.day);
+    if (isB612() && (!w || (w[3] || 0) < 0.01)) timeMix = TIME_MIX.b612;
     if (!ctx || !buses) return; // 还没打开声音：只记下来，打开时直接用
+    if (timeMix.star > 0.01) ensureStarGraph();
+    if (wanted && !isB612() && timeMix.waves > 0.01 && !buffers.waves) {
+      ensureTrack('waves').then(() => {
+        if (!ctx || !wanted) return;
+        startLayers();
+        if (ctx.state === 'running') animate();
+      }).catch(() => {});
+    }
+    if (wanted && !isB612() && timeMix.gullRate > 0 && !buffers.gulls) ensureTrack('gulls').catch(() => {});
     const t = ctx.currentTime;
     for (const k of ['waves', 'wind', 'gulls']) buses[k].gain.setTargetAtTime(mix[k] * timeMix[k], t, TIME_GLIDE);
     if (buses.star) buses.star.gain.setTargetAtTime(timeMix.star, t, TIME_GLIDE);
@@ -382,7 +418,7 @@
     });
     // 点画里矮墙上的海鸥时：仅在用户已打开「听听海」且白天/黄昏时轻叫一声
     figure.addEventListener('seagull-cry', () => {
-      if (!wanted || !ctx || ctx.state !== 'running' || !buffers || document.hidden || timeMix.gullRate <= 0) return;
+      if (!wanted || !ctx || ctx.state !== 'running' || !buffers.gulls || document.hidden || timeMix.gullRate <= 0) return;
       const now = performance.now();
       if (now - lastClickCry < 1500) return;
       lastClickCry = now;
@@ -390,7 +426,7 @@
     });
     // 点 B-612 彩蛋时：若开启了「听听星空」，随之拨亮一粒星铃余韵
     figure.addEventListener('b612-chime', (e) => {
-      if (!wanted || !ctx || ctx.state !== 'running' || !buffers || document.hidden || timeMix.star <= 0.2) return;
+      if (!wanted || !ctx || ctx.state !== 'running' || !hasAudio() || document.hidden || timeMix.star <= 0.2) return;
       const now = performance.now();
       if (now - lastStarPluck < 450) return;
       lastStarPluck = now;
@@ -410,11 +446,11 @@
   // 真正出声：需要 ctx 在运行、声音已载入、用户想听、页面在前台
   async function play() {
     clearTimeout(suspendTimer);
-    if (!wanted || document.hidden || !buffers) return;
+    if (!wanted || document.hidden || !hasAudio()) return;
     try { if (ctx.state !== 'running') await ctx.resume(); } catch (err) { /* 下面统一处理 */ }
     if (!wanted || document.hidden) return;
     if (ctx.state !== 'running') { armRetry(); return; }
-    if (!started) startLayers();
+    startLayers();
     animate();
     fadeTo(1, quickFade ? FADE_RESUME : FADE_IN);
     quickFade = false;
@@ -465,20 +501,34 @@
       // iOS 来电、Siri 等会把声音“打断”；恢复后如果用户还想听，就接着淡入
       if (ctx.state === 'running') return;
       stopTimers();
-      if (wanted && !document.hidden && buffers && button.dataset.state !== 'waiting') armRetry();
+      if (wanted && !document.hidden && hasAudio() && button.dataset.state !== 'waiting') armRetry();
     });
     return true;
   }
 
+  function ensureTrack(key) {
+    if (buffers[key]) return Promise.resolve(buffers[key]);
+    if (!loading[key]) {
+      loading[key] = loadBuffer('sea-' + key)
+        .then((buf) => { buffers[key] = buf; return buf; })
+        .catch((err) => { loading[key] = null; throw err; });
+    }
+    return loading[key];
+  }
+
+  // 按当前场景只下载用得到的音轨：B-612 只需要风声，夜晚只需要浪和风，切回白天/黄昏再补海鸥
+  function neededTracks() {
+    if (isB612()) return ['wind'];
+    return timeMix.gullRate > 0 ? ['waves', 'wind', 'gulls'] : ['waves', 'wind'];
+  }
+
   async function loadAll() {
-    if (buffers) return true;
-    loading = loading || Promise.all(['sea-waves', 'sea-wind', 'sea-gulls'].map(loadBuffer))
-      .then(([waves, wind, gulls]) => { buffers = { waves, wind, gulls }; });
+    const list = neededTracks();
+    if (list.every((k) => buffers[k])) return true;
     try {
-      await loading;
+      await Promise.all(list.map(ensureTrack));
       return true;
     } catch (err) {
-      loading = null;
       fail(err);
       return false;
     }
@@ -492,7 +542,7 @@
     followTime(); // 打开时直接按当前时间的配比，不从白天滑过去
     // 必须在点按事件里同步调用 resume，iOS 才会放行
     const resumed = ctx.resume();
-    if (!buffers) setUi('loading');
+    if (!neededTracks().every((k) => buffers[k])) setUi('loading');
     if (!(await loadAll())) return;
     try { await resumed; } catch (err) { /* play() 会再试 */ }
     play();

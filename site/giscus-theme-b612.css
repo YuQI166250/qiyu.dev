@@ -1,0 +1,31 @@
+/* giscus 评论区的 B-612 星空配色：深空靛蓝底配星光暖金强调色。
+   切到 B-612 时由 blog.js 换上。 */
+@import url("https://giscus.app/themes/dark.css");
+
+main {
+  --color-canvas-default: #121a34;
+  --color-canvas-subtle: #0f162d;
+  --color-canvas-inset: #0c1226;
+  --color-canvas-overlay: #121a34;
+  --color-fg-default: #f3ede0;
+  --color-fg-muted: #b0bad2;
+  --color-fg-subtle: #8490ad;
+  --color-border-default: rgb(255 224 148 / .18);
+  --color-border-muted: rgb(255 224 148 / .12);
+  --color-accent-fg: #efc56a;
+  --color-accent-emphasis: #c9993c;
+  --color-accent-muted: rgb(239 197 106 / .42);
+  --color-accent-subtle: rgb(239 197 106 / .12);
+  --color-btn-text: #f3ede0;
+  --color-btn-bg: #1b274b;
+  --color-btn-hover-bg: #243462;
+  --color-btn-primary-text: #161b2c;
+  --color-btn-primary-bg: #e2b657;
+  --color-btn-primary-hover-bg: #f2cd7a;
+  --color-btn-primary-selected-bg: #c9993c;
+  --color-btn-primary-disabled-bg: #6b5a34;
+  --color-segmented-control-bg: #0f162d;
+  --color-segmented-control-button-bg: #1b274b;
+  --color-social-reaction-bg-hover: #1b274b;
+  --color-social-reaction-bg-reacted-hover: #243462;
+}
