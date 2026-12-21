@@ -81,8 +81,8 @@
   // sizes 写 1774px：浏览器在 1 倍屏上正好选 1774 宽那张，不会因为差一点就去下 2 倍版。
   // 手机竖图按高度铺满，实际显示宽度约是屏幕宽的 1.7 倍
   const B612 = {
-    srcset: '/assets/hero/hero-b612-desktop-1200.webp 1200w, /assets/hero/hero-b612-desktop.webp 1774w, /assets/hero/hero-b612-desktop-2x.webp 3548w',
-    sizes: '(max-width: 640px) 100vw, 1774px',
+    srcset: '/assets/hero/hero-b612-desktop-1200.webp 1200w, /assets/hero/hero-b612-desktop.webp 1776w, /assets/hero/hero-b612-desktop-2x.webp 2688w',
+    sizes: '(max-width: 640px) 100vw, 1776px',
     mobileSrcset: '/assets/hero/hero-b612-mobile.webp 864w, /assets/hero/hero-b612-mobile-2x.webp 1728w',
     mobileSizes: '170vw',
   };

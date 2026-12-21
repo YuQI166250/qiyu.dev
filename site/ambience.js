@@ -39,7 +39,7 @@
     b612: { waves: 0, wavesTone: 500, wind: 0.52, windTone: 680, gulls: 0, gullRate: 0, star: 1 },
   };
   const STAR_NOTES = [369.99, 415.30, 466.16, 554.37, 622.25, 739.99, 830.61, 932.33]; // F# 大调五声音阶：温柔无冲突的童话星铃
-  const SPOT_NOTES = { prince: 466.16, rose: 622.25, fox: 554.37, plane: 739.99, sun: 830.61 };
+  const SPOT_NOTES = { chair: 466.16, rose: 622.25, fox: 554.37, plane: 739.99, moon: 830.61, planet: 932.33 };
   const TIME_GLIDE = 0.9; // 换时间时各层滑过去的时间常数（秒），约 3 倍时间到位
   const figure = document.querySelector('.panorama');
   let timeMix = TIME_MIX.day;

@@ -18,7 +18,7 @@
     day: img.alt,
     dusk: '水彩画：黄昏时分，柠檬藤架下的石砌露台，一只猫趴在矮墙上，天边的云被晚霞染成橘粉色，海湾里有帆船，山坡上立着白色灯塔。',
     night: '水彩画：星空下的海湾，柠檬藤架下的石砌露台，一只猫趴在矮墙上，海面泛着月色，灯塔和山坡上的小镇亮起了灯。',
-    b612: '水彩画：深邃的星夜云海之上，漂浮着温暖微光的小行星 B-612，小王子坐在椅子上望着远处的太阳，身旁是玻璃罩里的玫瑰，下方花草里有一只仰望的小狐狸。',
+    b612: '水彩画：漂浮在星海之上的草坡边缘，一棵飘落星瓣的小树下摆着搭有黄色围巾的木椅与玻璃罩里的微光红玫瑰，一只小狐狸安静凝望远方翻涌的宇宙星云、银河、月牙与微小星球。',
   };
   const THEME = { day: '#fbf7ec', dusk: '#fbeee3', night: '#111a33', b612: '#0c1226' };
   const themeMeta = document.querySelector('meta[name="theme-color"]');
@@ -33,8 +33,8 @@
 
   // ---------- 黄昏、夜晚、B-612 三层叠图 ----------
   const B612 = (clock && clock.B612) || {
-    srcset: '/assets/hero/hero-b612-desktop-1200.webp 1200w, /assets/hero/hero-b612-desktop.webp 1774w, /assets/hero/hero-b612-desktop-2x.webp 3548w',
-    sizes: '(max-width: 640px) 100vw, 1774px',
+    srcset: '/assets/hero/hero-b612-desktop-1200.webp 1200w, /assets/hero/hero-b612-desktop.webp 1776w, /assets/hero/hero-b612-desktop-2x.webp 2688w',
+    sizes: '(max-width: 640px) 100vw, 1776px',
     mobileSrcset: '/assets/hero/hero-b612-mobile.webp 864w, /assets/hero/hero-b612-mobile-2x.webp 1728w',
     mobileSizes: '170vw',
   };
@@ -48,7 +48,7 @@
     source.width = time === 'b612' ? 864 : 665; source.height = time === 'b612' ? 1152 : 887;
     const el = document.createElement('img');
     el.alt = '';
-    el.width = 1774; el.height = 887;
+    el.width = time === 'b612' ? 1776 : 1774; el.height = time === 'b612' ? 999 : 887;
     // B-612 有 2 倍高清版：图片清单和尺寸要与 seaside-clock.js 里的预加载完全一致，才不会重复下载
     if (time === 'b612') source.sizes = B612.mobileSizes;
     el.sizes = time === 'b612' ? B612.sizes : img.sizes;

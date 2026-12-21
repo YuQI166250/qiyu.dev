@@ -1,8 +1,9 @@
-// B-612 小行星彩蛋：仅在访客主动切到 B-612 世界时启用。
-// 1) 为画中的小王子、玻璃罩玫瑰、小狐狸、双翼飞机与太阳提供可点击的温柔回应（复用 .cat-says 气泡）；
-// 2) 在画卷上方叠一层星夜特效：画里原有的星星自己闪烁、太阳光芒缓转、金色风带上流动的光、
-//    云海上空远近三层的金色微光、偶尔划过的流星，以及指针划过和点击时的星屑。
-// 离屏、后台或开启「减少动态效果」时自动暂停绘制；切回海边时隐去。
+// B-612 星空小世界彩蛋：仅在访客主动切到 B-612 世界时启用。
+// 1) 为画中的黄围巾木椅、玻璃罩玫瑰、小狐狸、双翼飞机、弯月与远方小行星提供可点击的温柔回应（复用 .cat-says 气泡）；
+// 2) WebGL 活画层（.b612-gl）：基于 RGB 分层蒙版让画中原本的宇宙星海呈现极轻柔的星云微流、极光星辉明暗流转与细密星尘微芒，
+//    黄围巾在晚风里轻飘，树冠与麦穗摇曳，远方两颗小行星失重微浮，银河星云缓慢呼吸（不做水波扭曲与水面涟漪）；
+// 3) 上层星夜微光画布（.b612-layer）：原画星点闪烁、金色星河微尘、树梢金瓣、草坡星萤、小行星细环、飞机星雾与清透流星。
+// 离屏、后台或开启「减少动态效果」时自动暂停绘制；切回海边时隐去并释放画布。
 (() => {
   'use strict';
 
@@ -18,31 +19,34 @@
   // ---------- 1. 画中可点区域（按 hero-b612-desktop / mobile 原图像素实测） ----------
   const SPOTS = {
     desktop: {
-      prince: [0.370, 0.490, 0.435, 0.625],
-      rose:   [0.438, 0.555, 0.466, 0.635],
-      fox:    [0.752, 0.790, 0.818, 0.878],
-      plane:  [0.180, 0.175, 0.275, 0.265],
-      sun:    [0.715, 0.265, 0.790, 0.405],
+      chair:  [0.268, 0.605, 0.355, 0.765],
+      rose:   [0.352, 0.665, 0.392, 0.755],
+      fox:    [0.465, 0.705, 0.528, 0.848],
+      plane:  [0.170, 0.140, 0.228, 0.205],
+      moon:   [0.698, 0.098, 0.754, 0.195],
+      planet: [0.668, 0.552, 0.702, 0.602],
     },
     mobile: {
-      prince: [0.390, 0.470, 0.540, 0.585],
-      rose:   [0.528, 0.528, 0.588, 0.598],
-      fox:    [0.642, 0.830, 0.742, 0.900],
-      plane:  [0.220, 0.160, 0.330, 0.210],
-      sun:    [0.660, 0.330, 0.780, 0.430],
+      chair:  [0.240, 0.668, 0.392, 0.790],
+      rose:   [0.398, 0.712, 0.454, 0.788],
+      fox:    [0.598, 0.748, 0.700, 0.858],
+      plane:  [0.158, 0.218, 0.268, 0.275],
+      moon:   [0.688, 0.098, 0.778, 0.172],
+      planet: [0.694, 0.578, 0.742, 0.618],
     },
   };
 
   const LABELS = {
-    prince: '坐在 B-612 上看日落的小王子',
+    chair: '搭着金黄围巾的小木椅',
     rose: '玻璃罩里的玫瑰',
-    fox: '花草丛里的小狐狸',
+    fox: '草坡上仰望星海的小狐狸',
     plane: '夜空里飞过的双翼飞机',
-    sun: '云海远方的太阳',
+    moon: '星海之上的弯月',
+    planet: '远方漂浮的小行星',
   };
 
   const LINES = {
-    prince: [
+    chair: [
       '在这颗很小的星球上，挪一挪椅子就能看四十四次日落。',
       '真正重要的东西，是用眼睛看不见的。',
       '只要你爱上某颗星球上的一朵花，抬头看星空就会觉得很甜。',
@@ -62,9 +66,13 @@
       '在沙漠修好飞机的那天，有人请我画一只装在盒子里的绵羊。',
       '嘘，盒子里的绵羊已经睡着啦。',
     ],
-    sun: [
-      '今天你已经看过了几次日落呢？',
-      '云海尽头的光，一直都是暖暖的。',
+    moon: [
+      '晚风很轻，弯月正照着整片星海。',
+      '星海尽头的光，一直都是温柔的。',
+    ],
+    planet: [
+      '远方那颗小小的星球上，也许正亮着一盏灯。',
+      '每一颗遥远的星星，都在替谁守着一个秘密。',
     ],
   };
 
@@ -88,30 +96,6 @@
     buttons[key] = btn;
     boxes[key] = null;
     counts[key] = 0;
-  }
-
-  const hintEl = document.createElement('p');
-  hintEl.className = 'b612-hint';
-  hintEl.setAttribute('aria-hidden', 'true');
-  hintEl.textContent = '✦ 点点星球伙伴，划动夜空也有星屑';
-  figure.appendChild(hintEl);
-  let hintTimer = 0, hintHideTimer = 0, hinted = false;
-  function dismissHint() {
-    clearTimeout(hintTimer);
-    clearTimeout(hintHideTimer);
-    hintEl.classList.remove('is-shown');
-  }
-  function scheduleHint() {
-    if (!isB612()) { dismissHint(); return; }
-    if (hinted || reduceMotion.matches) return;
-    clearTimeout(hintTimer);
-    hintTimer = setTimeout(() => {
-      if (!isB612() || hinted) return;
-      hinted = true;
-      hintEl.classList.add('is-shown');
-      clearTimeout(hintHideTimer);
-      hintHideTimer = setTimeout(dismissHint, 5200);
-    }, 1500);
   }
 
   let hideTimer = 0, said = '', activeKey = '';
@@ -148,21 +132,21 @@
     const cx = rect.left + rect.width * 0.5 - w / 2;
     const obs = uiObstacles();
 
-    // 按元素特性排候选方向：飞机靠顶就优先下方；小王子面向右且左侧有树冠，优先避开导航与树冠；其余优先正上方/侧方/下方
-    const order = key === 'plane'
-      ? [[cx, rect.top + rect.height + 10], [rect.left + rect.width + 8, rect.top], [cx, rect.top - h - 8]]
+    // 按元素特性排候选方向：飞机与弯月靠顶就优先下方；其余优先正上方/侧方/下方
+    const order = (key === 'plane' || key === 'moon')
+      ? [[cx, rect.top + rect.height + 10], [rect.left + rect.width + 8, rect.top], [rect.left - w - 10, rect.top], [cx, rect.top - h - 8]]
       : key === 'rose'
         ? [
-            [rect.left + rect.width + 14, rect.top + rect.height * 0.12],
-            [cx, rect.top + rect.height + 10],
             [cx, rect.top - h - 10],
+            [rect.left + rect.width + 14, rect.top + rect.height * 0.12],
             [rect.left - w - 12, rect.top + rect.height * 0.15],
+            [cx, rect.top + rect.height + 10],
           ]
-        : key === 'prince'
+        : key === 'chair'
         ? [
             [cx, rect.top - h - 10],
-            [rect.left - w - 16, Math.max(78, rect.top - h * 0.55)],
-            [rect.left + rect.width + 78, rect.top + rect.height * 0.12],
+            [rect.left + rect.width + 16, rect.top - h * 0.3],
+            [rect.left - w - 12, rect.top + rect.height * 0.1],
             [cx, rect.top + rect.height + 10],
           ]
         : [
@@ -185,18 +169,25 @@
   function speak(key) {
     const rect = boxes[key];
     if (!rect || !isB612()) return;
-    dismissHint();
     const cx = rect.left + rect.width * 0.5, cy = rect.top + rect.height * 0.5;
     if (key === 'rose') {
-      addSpark(cx, cy - 4, { count: 10, vy: -18, spread: 26, colors: ['#ffb9c8', '#ffe6a8'] });
-    } else if (key === 'sun') {
-      addSpark(cx, cy, { count: 10, vy: -4, spread: 36, colors: ['#ffe8a8', '#fff4cc'] });
+      addSpark(cx, cy - 4, { count: 12, vy: -18, spread: 24, colors: ['#ffb9c8', '#ffe6a8', '#ffd1dc'] });
+    } else if (key === 'moon') {
+      addSpark(cx, cy, { count: 10, vy: -4, spread: 30, colors: ['#fff4cc', '#ffe8a8', '#d2e0ff'] });
+      if (spawnMeteor) spawnMeteor(true);
+    } else if (key === 'planet') {
+      addSpark(cx, cy, { count: 12, vy: -3, spread: 32, colors: ['#9be2ff', '#ffe8a8', '#d2c2ff'] });
+    } else if (key === 'chair') {
+      addSpark(cx + 12, cy - 4, { count: 9, vx: 26, vy: -6, spread: 16, colors: ['#ffebad', '#ffd882'] });
+      if (spawnPetalBurst) spawnPetalBurst(cx + 8, cy - 6, 4);
+    } else if (key === 'fox') {
+      addSpark(cx, cy + 4, { count: 10, vy: -16, spread: 34, colors: ['#ffebad', '#ffd382', '#fff4cc'] });
     } else if (key === 'plane') {
-      for (let i = 0; i < 6; i++) {
-        addSpark(cx - 10 + i * 11, cy + i * 3, { count: 1, vx: 22, vy: -4, spread: 8, colors: ['#fff4cc'] });
+      for (let i = 0; i < 8; i++) {
+        addSpark(cx - 20 + i * 7, cy - 8 + i * 3, { count: 1, vx: -18, vy: -5, spread: 5, colors: ['#fff4cc', '#d4e6ff'] });
       }
     } else {
-      addSpark(cx, cy, { count: 8, vy: -10, spread: 28, colors: ['#ffebad', '#ffe098'] });
+      addSpark(cx, cy, { count: 8, vy: -9, spread: 24, colors: ['#ffebad', '#ffe098'] });
     }
     const pool = LINES[key];
     let line = pool[counts[key] % pool.length];
@@ -238,11 +229,27 @@
     const ox = (fw - iw * s) * px, oy = (fh - ih * s) * py;
     const inView = (r) => (r.left >= -6 && r.top >= 0 && r.left + r.width <= fw + 6 && r.top + r.height <= fh * 0.99 ? r : null);
 
-    // 同步场景几何锚点给星夜特效画布（日晕、玫瑰微光、绕星金色风带与云海反射）
+    // 同步场景几何锚点给星夜特效画布（弯月、玫瑰、树冠星瓣、飞机尾迹、星海雾带与金色星河贝塞尔弧线）
     const pt = (u, v) => ({ x: ox + u * iw * s, y: oy + v * ih * s });
     anchors = kind === 'mobile'
-      ? { sun: pt(0.720, 0.382), sunR: 0.046 * ih * s, rose: pt(0.556, 0.560), planet: pt(0.452, 0.656), ribbonR: 0.295 * iw * s, horizonY: oy + 0.419 * ih * s }
-      : { sun: pt(0.752, 0.335), sunR: 0.068 * ih * s, rose: pt(0.452, 0.595), planet: pt(0.388, 0.708), ribbonR: 0.210 * iw * s, horizonY: oy + 0.405 * ih * s };
+      ? {
+          moon: pt(0.735, 0.136), moonR: 0.036 * ih * s, rose: pt(0.426, 0.750),
+          tree: pt(0.41, 0.53), planeTail: pt(0.175, 0.232),
+          p1: pt(0.718, 0.598), p2: pt(0.854, 0.528),
+          seaCenter: pt(0.54, 0.665), seaW: 0.68 * iw * s, seaH: 0.15 * ih * s,
+          riverMain: [pt(0.48, 0.78), pt(0.72, 0.73), pt(0.98, 0.54)],
+          riverLeft: [pt(0.02, 0.36), pt(0.14, 0.44), pt(0.28, 0.56)],
+          scale: (ih * s) / 1152,
+        }
+      : {
+          moon: pt(0.728, 0.148), moonR: 0.044 * ih * s, rose: pt(0.372, 0.710),
+          tree: pt(0.355, 0.455), planeTail: pt(0.178, 0.158),
+          p1: pt(0.685, 0.577), p2: pt(0.845, 0.450),
+          seaCenter: pt(0.58, 0.615), seaW: 0.56 * iw * s, seaH: 0.18 * ih * s,
+          riverMain: [pt(0.48, 0.79), pt(0.74, 0.72), pt(0.98, 0.44)],
+          riverLeft: [pt(0.01, 0.31), pt(0.13, 0.41), pt(0.27, 0.54)],
+          scale: (ih * s) / 756,
+        };
     Object.assign(anchors, { kind, ox, oy, sw: iw * s, sh: ih * s });
     if (onAnchors) onAnchors(ref === bImg ? ref : null, kind);
 
@@ -277,10 +284,241 @@
   if ('ResizeObserver' in window) new ResizeObserver(schedulePlace).observe(figure);
   new MutationObserver(schedulePlace).observe(document.documentElement, { attributes: true, attributeFilter: ['data-time'] });
 
-  // ---------- 2. 星夜特效画布 ----------
-  // 画里本来就画着星星：先在插画上找出这些星点，让它们自己闪烁，位置和画完全对齐；
-  // 再加太阳缓慢转动的光芒、沿金色风带绕星球流动的光、云海上空飘浮的金色微光、偶尔划过的流星，
-  // 以及指针划过和点击时的星屑。全部用预先画好的发光贴图以「叠加发光」（lighter）画出，柔和又省事。
+  // ---------- 2. WebGL 活画层（让原画的星海波涛、飘动围巾、树冠麦穗、浮空小行星与银河真正动起来） ----------
+  const GL_SCENES = {
+    desktop: {
+      mask: '/assets/hero/hero-b612-desktop-mask.png',
+      scarf: [0.285, 0.620, 0.362, 0.684],
+      p1: [0.685, 0.577, 0.022, 0.036],
+      p2: [0.845, 0.450, 0.020, 0.034],
+    },
+    mobile: {
+      mask: '/assets/hero/hero-b612-mobile-mask.png',
+      scarf: [0.282, 0.684, 0.404, 0.736],
+      p1: [0.718, 0.598, 0.032, 0.025],
+      p2: [0.854, 0.528, 0.030, 0.024],
+    },
+  };
+  const GL_VERT = `
+    attribute vec2 aPos;
+    varying vec2 vUv;
+    void main() {
+      vUv = vec2(aPos.x * 0.5 + 0.5, 0.5 - aPos.y * 0.5);
+      gl_Position = vec4(aPos, 0.0, 1.0);
+    }`;
+  const GL_FRAG = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+      precision highp float;
+    #else
+      precision mediump float;
+    #endif
+    varying vec2 vUv;
+    uniform sampler2D uImage, uMask;
+    uniform vec2 uScale, uOffset, uPx;
+    uniform vec4 uScarf, uP1, uP2;
+    uniform float uTime, uAlpha;
+
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+                 mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+    }
+
+    void main() {
+      vec2 uv = vUv * uScale + uOffset;
+      vec3 layers = texture2D(uMask, uv).rgb; // R 星海星云 · G 枝叶与围巾 · B 银河星云
+      float m = layers.r;
+      float t = uTime;
+
+      // 1) 宇宙星海：极轻柔的星云丝雾微流（只做很微弱的慢速飘移，绝不做水波上下晃动），保持画笔清晰
+      float d = clamp((uv.y - 0.44) / 0.44, 0.0, 1.0);
+      float py = d * (1.65 - 0.55 * d);
+      vec2 p = vec2(uv.x * 7.5, py * 6.0);
+      float n1 = noise(p * vec2(0.9, 1.2) + vec2(-t * 0.09, t * 0.035));
+      float n2 = noise(p * vec2(1.6, 1.9) + vec2(-t * 0.06, -t * 0.025) + 5.7);
+      vec2 seaOffset = vec2((n1 - 0.5) * 0.9 + 0.18 * sin(t * 0.28 + p.x * 0.8), (n2 - 0.5) * 0.45);
+      seaOffset *= 0.0020 * (0.4 + 0.6 * d) * m;
+      if (m > 0.01) {
+        float mDest = texture2D(uMask, uv + seaOffset).r;
+        seaOffset *= smoothstep(0.10, 0.55, mDest);
+      }
+
+      // 2) 随星风轻飘的黄围巾 + 摇曳的树冠枝叶与前景麦穗
+      vec2 otherOffset = vec2(0.0);
+      if (layers.g > 0.01) {
+        vec2 scOut = max(uScarf.xy - uv, uv - uScarf.zw);
+        float inScarf = 1.0 - smoothstep(0.0, 4.0 * uPx.y, max(scOut.x, scOut.y));
+        if (inScarf > 0.01) {
+          float relX = clamp((uv.x - uScarf.x) / max(0.001, uScarf.z - uScarf.x), 0.0, 1.0);
+          float flutter = sin(t * 2.5 - relX * 7.5) * 2.7 + sin(t * 3.8 - relX * 11.5) * 0.7;
+          otherOffset += vec2(sin(t * 1.9 - relX * 4.5) * 0.8, flutter) * relX * uPx * layers.g * inScarf;
+        }
+        float leafMask = layers.g * (1.0 - inScarf);
+        if (leafMask > 0.01) {
+          float gust = 0.62 + 0.38 * sin(t * 0.35) * sin(t * 0.19 + 1.1);
+          vec2 sway = vec2(sin(t * 1.15 + uv.y * 9.0 + uv.x * 4.0) + 0.45 * sin(t * 1.85 + uv.x * 15.0),
+                           0.38 * sin(t * 1.35 + uv.x * 10.0));
+          otherOffset += sway * 1.7 * gust * uPx * leafMask;
+        }
+      }
+
+      // 3) 银河星云极慢的流动漂移
+      if (layers.b > 0.01) {
+        vec2 nebFlow = vec2(noise(uv * 4.5 + vec2(-t * 0.035, t * 0.018)) - 0.5,
+                            noise(uv * 4.5 + vec2(t * 0.018, -t * 0.028) + 4.1) - 0.5);
+        otherOffset += nebFlow * 3.6 * uPx * layers.b;
+      }
+
+      // 4) 远方两颗漂浮小行星的失重微浮
+      float p1In = 1.0 - smoothstep(0.68, 1.0, length((uv - uP1.xy) / uP1.zw));
+      float p2In = 1.0 - smoothstep(0.68, 1.0, length((uv - uP2.xy) / uP2.zw));
+      otherOffset.y += (sin(t * 0.92) * 2.0 * p1In + sin(t * 0.70 + 1.9) * 1.7 * p2In) * uPx.y;
+
+      vec3 color = texture2D(uImage, uv + seaOffset + otherOffset).rgb;
+
+      // 5) 星海深空的极光光潮与细密星尘微芒（靠光影流转营造星海层次，而非液体反光）
+      if (m > 0.01) {
+        float tide1 = sin(uv.x * 6.2 - uv.y * 4.4 - t * 0.36 + n1 * 2.8) * 0.5 + 0.5;
+        float tide2 = sin(uv.x * 3.8 + uv.y * 5.6 - t * 0.24 + n2 * 2.2) * 0.5 + 0.5;
+        vec3 nebTint = mix(vec3(0.44, 0.84, 1.0), vec3(0.76, 0.58, 1.0), tide2);
+        nebTint = mix(nebTint, vec3(1.0, 0.89, 0.64), smoothstep(0.55, 0.94, tide1 * tide2) * 0.58);
+        float glowBand = smoothstep(0.24, 0.88, tide1 * 0.68 + tide2 * 0.32);
+        color += nebTint * glowBand * 0.15 * m * (1.0 - color * 0.45);
+
+        // 细密星尘微芒：像宇宙星云里无数遥远微星静静明灭
+        vec2 sp = vec2(uv.x * 58.0, uv.y * 34.0);
+        float sA = noise(sp + vec2(-t * 0.32, t * 0.16) + n1 * 1.8);
+        float sB = noise(sp * 1.35 + vec2(t * 0.22, -t * 0.14) + n2 * 1.6 + 7.1);
+        float dustSpark = pow(smoothstep(0.56, 0.90, sA * sB), 1.4) * m;
+        vec3 sparkCol = mix(vec3(0.82, 0.94, 1.0), vec3(1.0, 0.92, 0.70), n1);
+        color += sparkCol * dustSpark * 0.55 * (1.0 - color * 0.25);
+      }
+
+      // 6) 银河星云的轻柔星辉呼吸
+      if (layers.b > 0.01) {
+        float nebBreath = 0.5 + 0.5 * sin(t * 0.38 + uv.x * 3.6 - uv.y * 2.8);
+        color += vec3(0.68, 0.78, 1.0) * nebBreath * 0.08 * layers.b * (1.0 - color * 0.55);
+      }
+
+      gl_FragColor = vec4(color, uAlpha);
+    }`;
+
+  let glCanvas = null, gl = null, glProg = null, glU = null, glTexImg = null, glTexMask = null;
+  let glState = 'idle', glKind = '', glImgSrc = '', glReady = false, glW = 0, glH = 0;
+
+  function makeGlTex() {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tex;
+  }
+  function loadBitmap(url) {
+    if (window.createImageBitmap && window.fetch) {
+      return fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then((b) => createImageBitmap(b));
+    }
+    return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
+  }
+  function uploadGlTex(unit, tex, bmp) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp);
+    if (bmp && bmp.close) bmp.close();
+  }
+  async function initGl() {
+    if (glState !== 'idle') return;
+    glState = 'init';
+    glCanvas = document.createElement('canvas');
+    glCanvas.className = 'b612-gl';
+    glCanvas.setAttribute('aria-hidden', 'true');
+    gl = glCanvas.getContext('webgl', { antialias: false, alpha: true, premultipliedAlpha: false, powerPreference: 'low-power' });
+    if (!gl) { glState = 'off'; return; }
+    try {
+      const parallel = gl.getExtension('KHR_parallel_shader_compile');
+      glProg = gl.createProgram();
+      const vs = gl.createShader(gl.VERTEX_SHADER), fs = gl.createShader(gl.FRAGMENT_SHADER);
+      gl.shaderSource(vs, GL_VERT); gl.compileShader(vs);
+      gl.shaderSource(fs, GL_FRAG); gl.compileShader(fs);
+      gl.attachShader(glProg, vs); gl.attachShader(glProg, fs); gl.linkProgram(glProg);
+      if (parallel) {
+        await new Promise((res) => {
+          const poll = () => (gl.getProgramParameter(glProg, parallel.COMPLETION_STATUS_KHR) ? res() : setTimeout(poll, 30));
+          poll();
+        });
+      }
+      if (!gl.getProgramParameter(glProg, gl.LINK_STATUS)) throw new Error('b612 webgl link');
+    } catch (err) {
+      glState = 'off'; gl = null; return;
+    }
+    gl.useProgram(glProg);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(glProg, 'aPos');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    glU = {};
+    for (const name of ['uImage', 'uMask', 'uScale', 'uOffset', 'uPx', 'uScarf', 'uP1', 'uP2', 'uTime', 'uAlpha']) {
+      glU[name] = gl.getUniformLocation(glProg, name);
+    }
+    gl.uniform1i(glU.uImage, 0);
+    gl.uniform1i(glU.uMask, 1);
+    glTexImg = makeGlTex();
+    glTexMask = makeGlTex();
+    canvas.before(glCanvas);
+    glState = 'ready';
+    syncGlTextures();
+  }
+  async function syncGlTextures() {
+    if (glState !== 'ready' || !anchors) return;
+    const bImg = window.seaTime && window.seaTime.layers && window.seaTime.layers.b612;
+    const src = bImg && bImg.currentSrc;
+    const kind = anchors.kind;
+    if (!src || (src === glImgSrc && kind === glKind)) return;
+    const wantSrc = src, wantKind = kind;
+    try {
+      const jobs = [loadBitmap(wantSrc)];
+      if (wantKind !== glKind) jobs.push(loadBitmap(GL_SCENES[wantKind].mask));
+      const res = await Promise.all(jobs);
+      if (!gl) { res.forEach((b) => b && b.close && b.close()); return; }
+      uploadGlTex(0, glTexImg, res[0]);
+      if (res[1]) uploadGlTex(1, glTexMask, res[1]);
+      glImgSrc = wantSrc;
+      glKind = wantKind;
+      glReady = true;
+    } catch (err) { /* 加载失败时自动保留下方静态插画 */ }
+  }
+  function drawGl(t, k) {
+    if (!glReady || !gl || !anchors || !w || !h) return;
+    const gw = Math.round(w * Math.min(dpr, coarse ? 1.25 : 1.5));
+    const gh = Math.round(h * Math.min(dpr, coarse ? 1.25 : 1.5));
+    if (gw !== glW || gh !== glH) {
+      glW = glCanvas.width = gw;
+      glH = glCanvas.height = gh;
+      gl.viewport(0, 0, gw, gh);
+    }
+    const A = anchors, sc = GL_SCENES[A.kind];
+    gl.useProgram(glProg);
+    gl.uniform2f(glU.uScale, w / A.sw, h / A.sh);
+    gl.uniform2f(glU.uOffset, -A.ox / A.sw, -A.oy / A.sh);
+    gl.uniform2f(glU.uPx, 1 / A.sw, 1 / A.sh);
+    gl.uniform4f(glU.uScarf, sc.scarf[0], sc.scarf[1], sc.scarf[2], sc.scarf[3]);
+    gl.uniform4f(glU.uP1, sc.p1[0], sc.p1[1], sc.p1[2], sc.p1[3]);
+    gl.uniform4f(glU.uP2, sc.p2[0], sc.p2[1], sc.p2[2], sc.p2[3]);
+    gl.uniform1f(glU.uTime, t);
+    gl.uniform1f(glU.uAlpha, k);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  function clearGl() {
+    if (glCanvas && (glCanvas.width || glCanvas.height)) {
+      glCanvas.width = 0; glCanvas.height = 0; glW = 0; glH = 0;
+    }
+  }
+
+  // ---------- 3. 星夜微光叠加画布（星点闪烁、金色星河微尘、树梢金瓣、草坡星萤、流星） ----------
   if (!window.HTMLCanvasElement) return;
   const canvas = document.createElement('canvas');
   canvas.className = 'b612-layer';
@@ -337,63 +575,41 @@
     g.beginPath(); g.arc(0, 0, r * 0.24, 0, Math.PI * 2); g.fill();
     return c;
   }
-  // 太阳光芒：长短相间的柔和光束，画好后整张缓慢旋转
-  function makeRays(size = 512) {
-    const c = document.createElement('canvas');
-    c.width = c.height = size;
-    const g = c.getContext('2d');
-    const r = size / 2;
-    g.translate(r, r);
-    g.filter = 'blur(9px)'; // 不支持的浏览器忽略，光束边缘稍硬一点也无妨
-    const n = 26;
-    for (let i = 0; i < n; i++) {
-      const long = i % 2 === 0;
-      const a = (i / n) * Math.PI * 2 + Math.sin(i * 7.1) * 0.05;
-      const len = r * (long ? 0.92 : 0.58) * (0.78 + 0.22 * Math.abs(Math.sin(i * 2.3)));
-      const wid = (long ? 0.045 : 0.03) * (0.8 + 0.4 * Math.abs(Math.cos(i * 1.7)));
-      const grad = g.createRadialGradient(0, 0, r * 0.08, 0, 0, len);
-      grad.addColorStop(0, 'rgba(255, 230, 170, 0.75)');
-      grad.addColorStop(0.45, 'rgba(255, 226, 160, 0.28)');
-      grad.addColorStop(1, 'rgba(255, 226, 160, 0)');
-      g.fillStyle = grad;
-      g.beginPath();
-      g.moveTo(0, 0);
-      g.arc(0, 0, len, a - wid, a + wid);
-      g.closePath();
-      g.fill();
-    }
-    return c;
-  }
-
-  const TINT = { warm: '255, 244, 214', gold: '255, 214, 140', cool: '210, 224, 255', pink: '255, 180, 200' };
+  const TINT = {
+    warm: '255, 244, 214', gold: '255, 218, 148', cool: '206, 224, 255',
+    cyan: '132, 224, 255', violet: '188, 162, 255', pink: '255, 178, 198',
+  };
   const glows = {};
-  let flareWarm = null, flareCool = null, rays = null, assetsReady = false;
+  let flareWarm = null, flareCool = null, assetsReady = false;
   const glowCache = new Map();
+  let spawnMeteor = null, spawnPetalBurst = null;
   function ensureAssets() {
     if (assetsReady) return;
     assetsReady = true;
     for (const [k, rgb] of Object.entries(TINT)) glows[k] = makeGlow(rgb);
     flareWarm = makeFlare(TINT.warm);
     flareCool = makeFlare(TINT.cool);
-    rays = makeRays();
-    // 云海上空的金色微光：远处细小、近处大而柔（像失焦的光斑），位置按画面比例记，换尺寸不会跑偏
-    const dustWant = coarse ? 20 : 36;
-    for (let i = 0; i < dustWant; i++) {
-      const z = i < dustWant * 0.5 ? rand(0.2, 0.45) : i < dustWant * 0.85 ? rand(0.5, 0.75) : rand(0.85, 1);
-      dust.push({
-        x: Math.random(), y: rand(0.36, 0.97), z,
-        vx: -rand(0.004, 0.012) * (0.5 + z), vy: -rand(0.001, 0.005),
-        ph: rand(0, Math.PI * 2), ph2: rand(0, Math.PI * 2), sp: rand(0.6, 1.4),
-        glow: Math.random() < 0.8 ? glows.gold : glows.warm,
+    // 1) 沿画中金色星河弧线流淌的细碎星尘
+    const riverWant = coarse ? 18 : 32;
+    for (let i = 0; i < riverWant; i++) {
+      const left = i >= riverWant * 0.78;
+      river.push({
+        left, u: Math.random(), speed: rand(0.035, 0.085),
+        spread: rand(-1, 1), amp: rand(4, 14), ph: rand(0, Math.PI * 2),
+        size: rand(3.5, 9.5), sp: rand(1.1, 2.4),
+        glow: Math.random() < 0.65 ? glows.gold : (Math.random() < 0.5 ? glows.cyan : glows.warm),
+        star: Math.random() < 0.16,
       });
     }
-    // 沿金色风带绕星球流动的光：同一个略倾斜的椭圆轨道，转到星球背后时隐去
-    const cometWant = coarse ? 2 : 3;
-    for (let i = 0; i < cometWant; i++) {
-      comets.push({
-        th: (i / cometWant) * Math.PI * 2 + rand(-0.3, 0.3),
-        speed: rand(0.34, 0.46), rx: rand(0.96, 1.1), ry: rand(0.85, 1.15), dy: rand(-0.04, 0.05),
-        size: rand(9, 13),
+    // 2) 草坡野花间缓缓升起的暖金星萤
+    const fireflyWant = coarse ? 7 : 12;
+    for (let i = 0; i < fireflyWant; i++) {
+      fireflies.push({
+        x: rand(0.06, 0.94), y: rand(0.72, 0.93),
+        vx: rand(-0.004, 0.005), vy: -rand(0.004, 0.011),
+        ph: rand(0, Math.PI * 2), sp: rand(0.9, 1.9),
+        size: rand(5, 10.5),
+        glow: Math.random() < 0.75 ? glows.gold : glows.warm,
       });
     }
   }
@@ -414,10 +630,10 @@
   }
 
   // ---- 在插画里找星星 ----
-  // 把插画缩小画到离屏画布上，取地平线以上、比周围亮很多的局部亮点；避开太阳和飞机。结果按插画比例记下，任何屏幕都对得上
+  // 把插画缩小画到离屏画布上，取星海地平线以上、比周围亮很多的局部亮点；避开弯月和飞机。结果按插画比例记下，任何屏幕都对得上
   const SKY = {
-    desktop: { horizon: 0.392, sun: [0.752, 0.335, 0.068], want: 90, flares: 10, width: 720 },
-    mobile: { horizon: 0.405, sun: [0.720, 0.382, 0.046], want: 56, flares: 6, width: 432 },
+    desktop: { horizon: 0.54, moon: [0.728, 0.148, 0.055], want: 84, flares: 7, width: 720 },
+    mobile: { horizon: 0.56, moon: [0.735, 0.136, 0.048], want: 56, flares: 5, width: 432 },
   };
   const painted = { desktop: null, mobile: null };
   const scanning = { desktop: false, mobile: false };
@@ -457,25 +673,25 @@
       const x0 = Math.max(0, x - R), y0 = Math.max(0, y - R), x1 = Math.min(W, x + R + 1), y1 = Math.min(H, y + R + 1);
       return (S[y1 * SW + x1] - S[y0 * SW + x1] - S[y1 * SW + x0] + S[y0 * SW + x0]) / ((x1 - x0) * (y1 - y0));
     };
-    const [su, sv, sr] = geo.sun;
-    const sunX = su * W, sunY = sv * H, sunR = sr * H * 2.8;
+    const [mu, mv, mr] = geo.moon;
+    const moonX = mu * W, moonY = mv * H, moonR = mr * H * 2.2;
     const [pu0, pv0, pu1, pv1] = SPOTS[kind].plane;
     const cand = [];
     const yMax = Math.floor(H * geo.horizon);
     for (let y = 3; y < yMax; y++) {
       for (let x = 3; x < W - 3; x++) {
         const i = y * W + x, L = lum[i];
-        if (L < 118 || L < lum[i - 1] || L < lum[i + 1] || L < lum[i - W] || L < lum[i + W]) continue;
+        if (L < 126 || L < lum[i - 1] || L < lum[i + 1] || L < lum[i - W] || L < lum[i + W]) continue;
         const contrast = L - mean(x, y);
-        if (contrast < 30) continue;
+        if (contrast < 34) continue;
         const u = x / W, v = y / H;
-        if (Math.hypot(x - sunX, y - sunY) < sunR) continue;
+        if (Math.hypot(x - moonX, y - moonY) < moonR) continue;
         if (u > pu0 - 0.03 && u < pu1 + 0.03 && v > pv0 - 0.04 && v < pv1 + 0.04) continue;
         cand.push({ u, v, c: contrast });
       }
     }
     cand.sort((a, b) => b.c - a.c);
-    const picked = [], gap = 7; // 缩小图上至少隔 7 像素，银河里也不会挤成一团
+    const picked = [], gap = 9; // 缩小图上至少隔 9 像素，星点疏密得当不抢画
     for (const p of cand) {
       if (picked.length >= geo.want) break;
       if (picked.some((q) => Math.abs(q.u - p.u) * W < gap && Math.abs(q.v - p.v) * H < gap)) continue;
@@ -483,19 +699,20 @@
     }
     const top = picked.length ? picked[0].c : 1;
     return picked.map((p, i) => {
-      const b = Math.min(1, 0.45 + 0.55 * p.c / top);
+      const b = Math.min(1, 0.42 + 0.58 * p.c / top);
       return {
         u: p.u, v: p.v, b,
-        size: (coarse ? 9 : 10) + b * 12,
-        f1: rand(0.35, 1.1), f2: rand(1.3, 2.6), p1: rand(0, Math.PI * 2), p2: rand(0, Math.PI * 2),
-        glow: Math.random() < 0.72 ? glows.warm : glows.cool,
-        flare: i < geo.flares ? (Math.random() < 0.7 ? flareWarm : flareCool) : null,
-        spin: rand(-0.18, 0.18),
+        size: (coarse ? 5.5 : 6.5) + b * 7,
+        f1: rand(0.3, 0.9), f2: rand(1.1, 2.2), p1: rand(0, Math.PI * 2), p2: rand(0, Math.PI * 2),
+        glow: Math.random() < 0.65 ? glows.warm : glows.cool,
+        flare: i < geo.flares ? (Math.random() < 0.65 ? flareWarm : flareCool) : null,
+        spin: rand(-0.14, 0.14),
       };
     });
   }
 
   onAnchors = (el, kind) => {
+    syncGlTextures();
     if (!el || painted[kind] || scanning[kind]) return;
     scanning[kind] = true;
     idle(() => {
@@ -508,10 +725,45 @@
 
   // ---- 粒子与状态 ----
   let w = 0, h = 0, dpr = 1;
-  let dust = [], comets = [], sparks = [], rings = [], trail = [], meteor = null;
-  let nextMeteor = 2.4, nextRoseSpark = 1.5, shedClock = 0, nextGlint = 0.8, glints = [];
+  let river = [], fireflies = [], petals = [], sparks = [], meteors = [];
+  let nextMeteor = 2.6, nextRoseSpark = 2.0, nextPetal = 0.7, nextPlaneWisp = 0.6, nextGlint = 1.2, glints = [];
   let running = false, visible = false, raf = 0, last = 0, b612Strength = 0, frameCount = 0;
-  let parX = 0, parY = 0, parTX = 0, parTY = 0;
+
+  // 二次贝塞尔取点：让星尘沿着画里金色星河的真实弧线流淌
+  function quadAt(pts, u) {
+    const m = 1 - u;
+    return {
+      x: m * m * pts[0].x + 2 * m * u * pts[1].x + u * u * pts[2].x,
+      y: m * m * pts[0].y + 2 * m * u * pts[1].y + u * u * pts[2].y,
+    };
+  }
+
+  spawnMeteor = (fromMoon = false) => {
+    if (!w || !h || meteors.length >= 3) return;
+    const toLeft = fromMoon ? true : Math.random() < 0.74;
+    const x0 = fromMoon && anchors ? anchors.moon.x - rand(10, 45) : rand(toLeft ? 0.42 : 0.12, toLeft ? 0.90 : 0.58) * w;
+    const y0 = fromMoon && anchors ? anchors.moon.y + rand(-10, 22) : rand(0.05, 0.24) * h;
+    const len = rand(170, 270) * Math.min(1.15, Math.max(0.62, w / 1100));
+    const ang = toLeft ? Math.PI - rand(0.30, 0.46) : rand(0.30, 0.46);
+    meteors.push({
+      x0, y0, dx: Math.cos(ang) * len, dy: Math.sin(ang) * len,
+      age: 0, dur: rand(0.75, 1.1), shed: 0,
+    });
+  };
+
+  spawnPetalBurst = (x, y, n = 4) => {
+    if (!anchors) return;
+    const k = anchors.scale;
+    for (let i = 0; i < n; i++) {
+      petals.push({
+        x: x + rand(-14, 14) * k, y: y + rand(-12, 12) * k,
+        vx: rand(22, 42) * k, vy: rand(-6, 12) * k,
+        ang: rand(-0.6, 0.8), spin: rand(-1.2, 1.2),
+        len: rand(4.8, 7.8) * Math.max(0.75, k), wid: rand(1.9, 3.0) * Math.max(0.75, k),
+        sway: rand(0, Math.PI * 2), age: 0, dur: rand(3.2, 5.2),
+      });
+    }
+  };
 
   function sizeCanvas() {
     if (!isB612() && b612Strength < 0.01) return;
@@ -526,26 +778,17 @@
       canvas.width = 0;
       canvas.height = 0;
     }
+    clearGl();
     w = 0; h = 0;
   }
-  function orbitPoint(cm, th) {
-    const A = anchors;
-    const rx = A.ribbonR * 1.12 * cm.rx, ry = A.ribbonR * 0.24 * cm.ry, tilt = -0.07;
-    const cx = A.planet.x, cy = A.planet.y + A.ribbonR * (0.06 + cm.dy);
-    const ex = rx * Math.cos(th), ey = ry * Math.sin(th);
-    const ct = Math.cos(tilt), st = Math.sin(tilt);
-    return { x: cx + ex * ct - ey * st, y: cy + ex * st + ey * ct, front: Math.sin(th), side: Math.abs(Math.cos(th)) };
-  }
-  // 前半圈（下方）清楚，后半圈渐暗，正对星球背后的那段完全隐去
-  const orbitAlpha = (p) => (0.22 + 0.78 * smooth(-0.4, 0.25, p.front)) * (p.front < 0 ? smooth(0.22, 0.48, p.side) : 1);
 
   function addSpark(x, y, opts = {}) {
-    if (!running || b612Strength < 0.2 || sparks.length > 120) return;
-    const n = opts.count || (opts.burst ? 14 : 1);
+    if (!running || b612Strength < 0.2 || sparks.length > 100) return;
+    const n = opts.count || (opts.burst ? 6 : 1);
     const colors = opts.colors || ['#ffebad'];
-    const spread = opts.spread || (opts.burst ? 40 : 12);
-    const vxBase = opts.vx !== undefined ? opts.vx : 8;
-    const vyBase = opts.vy !== undefined ? opts.vy : -6;
+    const spread = opts.spread || (opts.burst ? 26 : 12);
+    const vxBase = opts.vx !== undefined ? opts.vx : 6;
+    const vyBase = opts.vy !== undefined ? opts.vy : -5;
     const big = opts.burst || n > 1;
     for (let i = 0; i < n; i++) {
       const ang = rand(0, Math.PI * 2);
@@ -553,104 +796,120 @@
       sparks.push({
         x: x + rand(-4, 4), y: y + rand(-4, 4),
         vx: Math.cos(ang) * spd + vxBase, vy: Math.sin(ang) * spd + vyBase,
-        size: big ? rand(7, 13) : rand(5, 9),
-        star: Math.random() < (big ? 0.45 : 0.3),
+        size: big ? rand(5.5, 10) : rand(4.5, 8),
+        star: Math.random() < (big ? 0.35 : 0.25),
         glow: glowFor(colors[i % colors.length]),
-        age: 0, dur: big ? rand(0.8, 1.35) : rand(0.55, 0.95), drag: 0.96,
+        age: 0, dur: big ? rand(0.75, 1.25) : rand(0.5, 0.9), drag: 0.96,
       });
     }
-    if (opts.burst) rings.push({ x, y, age: 0, dur: 0.9, maxR: 38 });
   }
-
-  let lastMove = 0;
-  figure.addEventListener('pointermove', (e) => {
-    if (!isB612() || !running || e.pointerType !== 'mouse') return;
-    const r = figure.getBoundingClientRect();
-    const x = e.clientX - r.left, y = e.clientY - r.top;
-    parTX = x / r.width - 0.5; parTY = y / r.height - 0.5;
-    const now = performance.now();
-    if (now - lastMove >= 22) {
-      trail.push({ x, y, age: 0 });
-      if (trail.length > 14) trail.shift();
-    }
-    if (now - lastMove < 38) return;
-    lastMove = now;
-    addSpark(x, y);
-  }, { passive: true });
-  figure.addEventListener('pointerleave', () => { parTX = 0; parTY = 0; });
 
   figure.addEventListener('pointerdown', (e) => {
     if (!isB612() || !running || (e.target instanceof Element && e.target.closest('.b612-spot'))) return;
-    dismissHint();
     const r = figure.getBoundingClientRect();
-    addSpark(e.clientX - r.left, e.clientY - r.top, { burst: true, colors: ['#ffebad', '#fff6dc', '#ffd38a'] });
+    addSpark(e.clientX - r.left, e.clientY - r.top, { burst: true, colors: ['#ffebad', '#fff6dc', '#c6e4ff'] });
   }, { passive: true });
 
   function step(dt) {
     const target = (window.seaTime && window.seaTime.weights && window.seaTime.weights[3]) || (isB612() ? 1 : 0);
     b612Strength += (target - b612Strength) * Math.min(1, dt * 4);
-    parX += (parTX - parX) * Math.min(1, dt * 2.5);
-    parY += (parTY - parY) * Math.min(1, dt * 2.5);
 
-    for (const d of dust) {
-      d.x += d.vx * dt;
-      d.y += d.vy * dt;
-      if (d.x < -0.05) { d.x = 1.05; d.y = rand(0.36, 0.97); }
-      if (d.y < 0.3) d.y = 0.97;
+    // 1) 沿金色星河流淌的微星
+    for (const r of river) {
+      r.u += r.speed * dt;
+      if (r.u > 1) { r.u -= 1; r.spread = rand(-1, 1); }
     }
-    for (const cm of comets) cm.th += cm.speed * dt;
-
-    // 流星：更长更亮的头，渐细的尾巴，沿途掉一点星屑
-    if (meteor) {
-      meteor.age += dt;
-      if (meteor.age >= meteor.dur) meteor = null;
-      else if ((shedClock += dt) > 0.045) {
-        shedClock = 0;
-        const p = meteor.age / meteor.dur;
+    // 2) 草坡升起的暖金星萤
+    for (const f of fireflies) {
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      if (f.y < 0.64 || f.x < 0.02 || f.x > 0.98) {
+        f.x = rand(0.06, 0.94);
+        f.y = rand(0.84, 0.95);
+        f.vx = rand(-0.004, 0.005);
+        f.vy = -rand(0.004, 0.011);
+      }
+    }
+    // 3) 流星（支持偶发双流星与点击弯月召唤）
+    for (let i = meteors.length - 1; i >= 0; i--) {
+      const mt = meteors[i];
+      mt.age += dt;
+      if (mt.age >= mt.dur) { meteors.splice(i, 1); continue; }
+      if ((mt.shed += dt) > 0.05) {
+        mt.shed = 0;
+        const p = mt.age / mt.dur;
         const e = 1 - (1 - p) * (1 - p);
         sparks.push({
-          x: meteor.x0 + meteor.dx * e, y: meteor.y0 + meteor.dy * e,
-          vx: rand(-6, 6), vy: rand(4, 14), size: rand(4, 7), star: false, glow: glows.warm,
-          age: 0, dur: rand(0.45, 0.8), drag: 0.9,
+          x: mt.x0 + mt.dx * e, y: mt.y0 + mt.dy * e,
+          vx: rand(-5, 5), vy: rand(3, 10), size: rand(3.2, 6), star: false, glow: glows.warm,
+          age: 0, dur: rand(0.4, 0.72), drag: 0.9,
         });
       }
-    } else if (b612Strength > 0.7 && w > 280 && h > 220) {
+    }
+    if (b612Strength > 0.7 && w > 280 && h > 220) {
       nextMeteor -= dt;
       if (nextMeteor <= 0) {
-        const toLeft = Math.random() < 0.7;
-        const x0 = rand(toLeft ? 0.46 : 0.12, toLeft ? 0.92 : 0.6) * w;
-        const y0 = rand(0.04, 0.2) * h;
-        const len = rand(170, 260) * Math.min(1.15, Math.max(0.6, w / 1100));
-        const ang = toLeft ? Math.PI - rand(0.32, 0.5) : rand(0.32, 0.5);
-        meteor = { x0, y0, dx: Math.cos(ang) * len, dy: Math.sin(ang) * len, age: 0, dur: rand(0.8, 1.15) };
-        nextMeteor = rand(7, 14);
+        spawnMeteor(false);
+        // 偶尔形成柔和的双流星
+        if (Math.random() < 0.28) setTimeout(() => { if (running && isB612()) spawnMeteor(false); }, 360);
+        nextMeteor = rand(5.2, 10.5);
       }
     }
 
-    // 玫瑰偶尔飘起一点粉金色的光
-    if (anchors && b612Strength > 0.7 && (nextRoseSpark -= dt) <= 0) {
-      nextRoseSpark = rand(1.8, 3.6);
-      const k = anchors.sunR / (anchors.kind === 'mobile' ? 40 : 64); // 跟着插画缩放
+    // 5) 树梢顺风飘向星海的金色星瓣
+    if (anchors && b612Strength > 0.7 && petals.length < (coarse ? 5 : 8) && (nextPetal -= dt) <= 0) {
+      nextPetal = rand(1.1, 2.3);
+      const k = anchors.scale;
+      petals.push({
+        x: anchors.tree.x + rand(-28, 22) * k,
+        y: anchors.tree.y + rand(-26, 28) * k,
+        vx: rand(16, 30) * k, vy: rand(5, 15) * k,
+        ang: rand(-0.6, 0.8), spin: rand(-0.85, 0.85),
+        len: rand(4.8, 7.6) * Math.max(0.75, k), wid: rand(1.9, 3.0) * Math.max(0.75, k),
+        sway: rand(0, Math.PI * 2), age: 0, dur: rand(4.4, 6.8),
+      });
+    }
+    for (let i = petals.length - 1; i >= 0; i--) {
+      const pt = petals[i];
+      pt.age += dt;
+      pt.x += (pt.vx + Math.sin(pt.age * 1.5 + pt.sway) * 6) * dt;
+      pt.y += (pt.vy + Math.cos(pt.age * 1.15 + pt.sway) * 4.5) * dt;
+      pt.ang += pt.spin * dt;
+      if (pt.age >= pt.dur) petals.splice(i, 1);
+    }
+
+    // 6) 双翼飞机后方极淡的银金星雾尾迹
+    if (anchors && b612Strength > 0.7 && boxes.plane && (nextPlaneWisp -= dt) <= 0) {
+      nextPlaneWisp = rand(0.55, 1.0);
+      const k = anchors.scale;
       sparks.push({
-        x: anchors.rose.x + rand(-5, 5) * k, y: anchors.rose.y - 14 * k,
-        vx: rand(-4, 4), vy: rand(-16, -10), size: rand(6, 9), star: Math.random() < 0.5,
-        glow: Math.random() < 0.6 ? glows.pink : glows.gold, age: 0, dur: rand(1.4, 2), drag: 0.995, sway: rand(0, 6),
+        x: anchors.planeTail.x + rand(-2, 2) * k, y: anchors.planeTail.y + rand(-2, 2) * k,
+        vx: rand(-14, -9) * k, vy: rand(-5, -2) * k,
+        size: rand(3.5, 6) * Math.max(0.7, k), star: false, glow: glows.cool,
+        age: 0, dur: rand(1.1, 1.8), drag: 0.97,
       });
     }
 
-    // 时不时有一颗画里的星星闪出星芒
+    // 7) 玫瑰偶尔飘起一粒粉金色微光
+    if (anchors && b612Strength > 0.7 && (nextRoseSpark -= dt) <= 0) {
+      nextRoseSpark = rand(1.9, 3.8);
+      const k = anchors.scale;
+      sparks.push({
+        x: anchors.rose.x + rand(-5, 5) * k, y: anchors.rose.y - 12 * k,
+        vx: rand(-3.5, 3.5), vy: rand(-15, -9), size: rand(5, 7.8), star: Math.random() < 0.4,
+        glow: Math.random() < 0.6 ? glows.pink : glows.gold, age: 0, dur: rand(1.4, 2.1), drag: 0.995, sway: rand(0, 6),
+      });
+    }
+
+    // 8) 偶尔有一颗画里的亮星闪出精致钻石星芒
     const list = anchors && painted[anchors.kind];
     if (list && list.length && b612Strength > 0.7 && (nextGlint -= dt) <= 0) {
-      nextGlint = rand(0.5, 1.3);
-      glints.push({ s: list[(Math.random() * Math.min(list.length, 40)) | 0], age: 0, dur: rand(1.1, 1.7), spin: rand(-0.4, 0.4) });
+      nextGlint = rand(1.1, 2.3);
+      glints.push({ s: list[(Math.random() * Math.min(list.length, 38)) | 0], age: 0, dur: rand(1.1, 1.7), spin: rand(-0.35, 0.35) });
     }
     for (let i = glints.length - 1; i >= 0; i--) {
       glints[i].age += dt;
       if (glints[i].age >= glints[i].dur) glints.splice(i, 1);
-    }
-    for (let i = trail.length - 1; i >= 0; i--) {
-      trail[i].age += dt;
-      if (trail[i].age >= 0.45) trail.splice(i, 1);
     }
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i];
@@ -659,10 +918,6 @@
       s.y += s.vy * dt;
       s.vx *= s.drag; s.vy *= s.drag;
       if (s.age >= s.dur) sparks.splice(i, 1);
-    }
-    for (let i = rings.length - 1; i >= 0; i--) {
-      rings[i].age += dt;
-      if (rings[i].age >= rings[i].dur) rings.splice(i, 1);
     }
   }
 
@@ -673,25 +928,31 @@
     ctx.clearRect(0, 0, w, h);
     const k = b612Strength;
     if (k < 0.01) return;
+    drawGl(t, k);
     ctx.globalCompositeOperation = 'lighter';
     const A = anchors;
 
     if (A) {
-      // 太阳：光晕轻轻呼吸，光芒极慢地转
-      const breath = 0.5 + 0.5 * Math.sin(t * 0.55);
-      sprite(glows.gold, A.sun.x, A.sun.y, A.sunR * (6 + 0.8 * breath), (0.13 + 0.07 * breath) * k);
-      const rs = A.sunR * 10;
-      ctx.save();
-      ctx.translate(A.sun.x, A.sun.y);
-      ctx.rotate(t * 0.02);
-      ctx.globalAlpha = (0.36 + 0.1 * Math.sin(t * 0.37 + 1)) * k;
-      ctx.drawImage(rays, -rs / 2, -rs / 2, rs, rs);
-      ctx.rotate(-t * 0.034 + 0.4);
-      ctx.globalAlpha = (0.14 + 0.06 * breath) * k;
-      ctx.drawImage(rays, -rs * 0.33, -rs * 0.33, rs * 0.66, rs * 0.66);
-      ctx.restore();
+      const rk = A.scale;
 
-      // 画里的星星：大部分时间安静，偶尔亮一下；最亮的几颗带缓缓呼吸的星芒
+      // 1) 沿画中金色星河弧线流淌的微光星尘
+      for (const r of river) {
+        const base = quadAt(r.left ? A.riverLeft : A.riverMain, r.u);
+        const edge = Math.sin(r.u * Math.PI);
+        const pulse = 0.45 + 0.55 * Math.sin(t * r.sp + r.ph);
+        const x = base.x + r.spread * 22 * rk;
+        const y = base.y + r.spread * 12 * rk + Math.sin(t * 1.1 + r.ph) * r.amp * 0.45 * rk;
+        const a = edge * (0.28 + 0.55 * pulse) * k;
+        const sz = r.size * (0.85 + 0.35 * pulse) * Math.max(0.72, rk);
+        sprite(r.glow, x, y, sz, a);
+        if (r.star && pulse > 0.65) sprite(flareWarm, x, y, sz * 2.2, a * 0.55);
+      }
+
+      // 3) 弯月：柔和呼吸月晕
+      const breath = 0.5 + 0.5 * Math.sin(t * 0.55);
+      sprite(glows.warm, A.moon.x, A.moon.y, A.moonR * (4.0 + 0.55 * breath), (0.11 + 0.055 * breath) * k);
+
+      // 4) 画里的星星：细腻呼吸闪烁，亮星带清透星芒
       const list = painted[A.kind];
       if (list) {
         for (const s of list) {
@@ -700,13 +961,13 @@
           const s1 = 0.5 + 0.5 * Math.sin(t * s.f1 + s.p1);
           const s2 = 0.5 + 0.5 * Math.sin(t * s.f2 + s.p2);
           const tw = s1 * s1 * (0.5 + 0.5 * s2);
-          sprite(s.glow, x, y, s.size * (0.8 + 0.6 * tw), (0.22 + 0.72 * tw) * s.b * k);
+          sprite(s.glow, x, y, s.size * (0.85 + 0.52 * tw), (0.18 + 0.6 * tw) * s.b * k);
           if (s.flare) {
             ctx.save();
             ctx.translate(x, y);
             ctx.rotate(s.spin);
-            const fs = s.size * (2.4 + 2.2 * tw);
-            ctx.globalAlpha = (0.28 + 0.62 * tw) * k;
+            const fs = s.size * (2.0 + 1.8 * tw);
+            ctx.globalAlpha = (0.2 + 0.5 * tw) * k;
             ctx.drawImage(s.flare, -fs / 2, -fs / 2, fs, fs);
             ctx.restore();
           }
@@ -717,75 +978,74 @@
         const p = g.age / g.dur;
         const a = Math.sin(p * Math.PI);
         const x = A.ox + g.s.u * A.sw, y = A.oy + g.s.v * A.sh;
-        sprite(g.s.glow, x, y, g.s.size * (1 + a), a * 0.8 * k);
+        sprite(g.s.glow, x, y, g.s.size * (1 + 0.85 * a), a * 0.72 * k);
         ctx.save();
         ctx.translate(x, y);
-        ctx.rotate(g.spin + p * 0.5);
-        const fs = g.s.size * (2 + 3.2 * a);
-        ctx.globalAlpha = a * 0.95 * k;
+        ctx.rotate(g.spin + p * 0.4);
+        const fs = g.s.size * (1.8 + 2.5 * a);
+        ctx.globalAlpha = a * 0.85 * k;
         ctx.drawImage(flareWarm, -fs / 2, -fs / 2, fs, fs);
         ctx.restore();
       }
 
-      // 玫瑰的粉色微光
-      const rk = A.sunR / (A.kind === 'mobile' ? 40 : 64);
-      sprite(glows.pink, A.rose.x, A.rose.y - 6 * rk, 92 * rk * (0.92 + 0.1 * Math.sin(t * 1.5)), (0.22 + 0.08 * Math.sin(t * 1.5)) * k);
-
-      // 风带上的流光：亮头拖着渐隐的尾巴
-      const os = A.ribbonR / (A.kind === 'mobile' ? 196 : 395); // 轨道缩放，尾巴粗细跟着变
-      ctx.lineCap = 'butt'; // 圆头在接缝处会叠两次光，尾巴看起来一节一节的
-      for (const cm of comets) {
-        const N = 30;
-        let prev = orbitPoint(cm, cm.th - N * 0.02);
-        for (let j = N - 1; j >= 0; j--) {
-          const p = orbitPoint(cm, cm.th - j * 0.02);
-          const fade = 1 - j / N;
-          const a = orbitAlpha(p) * fade * k;
-          if (a > 0.01) {
-            ctx.strokeStyle = '#ffd98f';
-            ctx.globalAlpha = a * 0.16;
-            ctx.lineWidth = (2 + 6 * fade) * os;
-            ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(p.x, p.y); ctx.stroke();
-            ctx.strokeStyle = '#fff1cf';
-            ctx.globalAlpha = a * fade * 0.75;
-            ctx.lineWidth = (0.5 + 1.6 * fade) * os;
-            ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(p.x, p.y); ctx.stroke();
-          }
-          prev = p;
-        }
-        const head = orbitPoint(cm, cm.th);
-        const ha = orbitAlpha(head) * k;
-        sprite(glows.warm, head.x, head.y, cm.size * 2.6 * os, ha);
-        sprite(flareWarm, head.x, head.y, cm.size * 3.2 * os, ha * 0.7);
-      }
+      // 5) 玫瑰玻璃罩温柔暖光 + 远方两颗小行星微光与淡金细环
+      sprite(glows.pink, A.rose.x, A.rose.y - 4 * rk, 64 * rk * (0.94 + 0.08 * Math.sin(t * 1.4)), (0.18 + 0.07 * Math.sin(t * 1.4)) * k);
+      sprite(glows.cyan, A.p1.x, A.p1.y, 48 * rk * (0.95 + 0.08 * Math.sin(t * 0.7)), (0.14 + 0.06 * Math.sin(t * 0.7)) * k);
+      ctx.save();
+      ctx.translate(A.p1.x, A.p1.y);
+      ctx.rotate(-0.34);
+      ctx.globalAlpha = (0.22 + 0.08 * Math.sin(t * 0.9)) * k;
+      ctx.strokeStyle = '#d8eaff';
+      ctx.lineWidth = Math.max(0.8, 1.1 * rk);
+      ctx.beginPath(); ctx.ellipse(0, 0, 22 * rk, 6.2 * rk, 0, 0, Math.PI * 2); ctx.stroke();
+      const orbX = Math.cos(t * 0.75) * 22 * rk, orbY = Math.sin(t * 0.75) * 6.2 * rk;
+      sprite(glows.warm, orbX, orbY, 7.5 * rk, (0.45 + 0.35 * Math.sin(t * 0.75)) * k);
+      ctx.restore();
+      sprite(glows.warm, A.p2.x, A.p2.y, 40 * rk * (0.95 + 0.08 * Math.sin(t * 0.55 + 2)), (0.12 + 0.055 * Math.sin(t * 0.55 + 2)) * k);
     }
 
-    // 云海上空的金色微光（随指针有一点视差，近的挪得多）
-    for (const d of dust) {
-      const pulse = 0.5 + 0.5 * Math.sin(t * d.sp + d.ph);
-      const x = (d.x + Math.sin(t * 0.21 + d.ph2) * 0.006) * w - parX * d.z * 18;
-      const y = (d.y + Math.cos(t * 0.17 + d.ph) * 0.008) * h - parY * d.z * 10;
-      const size = 5 + d.z * d.z * 26;
-      const alpha = (0.26 + 0.5 * pulse) * (d.z > 0.8 ? 0.42 : 1) * k;
-      sprite(d.glow, x, y, size, alpha);
-      if (d.z > 0.45) sprite(glows.warm, x, y, 5 + d.z * 3, (0.3 + 0.6 * pulse) * k); // 亮核
+    // 6) 树梢飘向星海的金色星瓣
+    for (const pt of petals) {
+      const p = pt.age / pt.dur;
+      const a = Math.sin(p * Math.PI) * 0.85 * k;
+      sprite(glows.gold, pt.x, pt.y, pt.len * 3.8, a * 0.48);
+      ctx.save();
+      ctx.translate(pt.x, pt.y);
+      ctx.rotate(pt.ang);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = '#ffecba';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, pt.len * 0.5, pt.wid * 0.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
-    // 流星
-    if (meteor) {
-      const p = meteor.age / meteor.dur;
+    // 7) 草坡野花间缓缓升起的暖金星萤
+    for (const f of fireflies) {
+      const life = Math.sin(smooth(0.64, 0.95, f.y) * Math.PI);
+      const pulse = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * f.sp + f.ph));
+      const x = (f.x + Math.sin(t * 0.6 + f.ph) * 0.008) * w;
+      const y = f.y * h;
+      const a = life * pulse * 0.75 * k;
+      sprite(f.glow, x, y, f.size * (0.85 + 0.3 * pulse), a);
+      sprite(glows.warm, x, y, f.size * 0.38, a * 0.85);
+    }
+
+    // 8) 流星（支持多颗同时划过）
+    for (const mt of meteors) {
+      const p = mt.age / mt.dur;
       const e = 1 - (1 - p) * (1 - p);
       const fade = Math.sin(p * Math.PI);
-      const hx = meteor.x0 + meteor.dx * e, hy = meteor.y0 + meteor.dy * e;
-      const len = Math.hypot(meteor.dx, meteor.dy);
-      const ux = meteor.dx / len, uy = meteor.dy / len;
-      const tl = len * (0.34 + 0.4 * fade);
+      const hx = mt.x0 + mt.dx * e, hy = mt.y0 + mt.dy * e;
+      const len = Math.hypot(mt.dx, mt.dy);
+      const ux = mt.dx / len, uy = mt.dy / len;
+      const tl = len * (0.36 + 0.42 * fade);
       const tx = hx - ux * tl, ty = hy - uy * tl;
-      for (const [wid, al] of [[7, 0.16], [2, 0.9]]) {
+      for (const [wid, al] of [[7.5, 0.18], [2.1, 0.92]]) {
         const g = ctx.createLinearGradient(tx, ty, hx, hy);
-        g.addColorStop(0, 'rgba(255, 236, 190, 0)');
-        g.addColorStop(0.7, `rgba(255, 240, 205, ${(al * 0.45).toFixed(3)})`);
-        g.addColorStop(1, `rgba(255, 250, 232, ${al})`);
+        g.addColorStop(0, 'rgba(206, 232, 255, 0)');
+        g.addColorStop(0.68, `rgba(255, 240, 205, ${(al * 0.48).toFixed(3)})`);
+        g.addColorStop(1, `rgba(255, 252, 238, ${al})`);
         ctx.globalAlpha = fade * k;
         ctx.fillStyle = g;
         ctx.beginPath();
@@ -795,22 +1055,8 @@
         ctx.closePath();
         ctx.fill();
       }
-      sprite(glows.warm, hx, hy, 22, fade * 0.85 * k);
-      sprite(flareWarm, hx, hy, 26, fade * 0.6 * k);
-    }
-
-    // 指针划过的细尾迹
-    if (trail.length > 1) {
-      ctx.lineCap = 'round';
-      for (let i = 1; i < trail.length; i++) {
-        const a = trail[i - 1], b = trail[i];
-        const fade = (1 - b.age / 0.45) * (i / trail.length);
-        if (fade <= 0.01) continue;
-        ctx.globalAlpha = fade * 0.5 * k;
-        ctx.strokeStyle = '#ffe9b0';
-        ctx.lineWidth = 0.6 + 1.4 * fade;
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-      }
+      sprite(glows.warm, hx, hy, 24, fade * 0.88 * k);
+      sprite(flareWarm, hx, hy, 28, fade * 0.65 * k);
     }
 
     // 悬停在星球伙伴上时的暖光
@@ -820,19 +1066,12 @@
       sprite(glows.gold, b.left + b.width / 2, b.top + b.height / 2, size, (0.16 + 0.06 * Math.sin(t * 2.8)) * k);
     }
 
-    for (const r of rings) {
-      const p = r.age / r.dur;
-      ctx.globalAlpha = (1 - p) * (1 - p) * 0.5 * k;
-      ctx.strokeStyle = '#ffe6a3';
-      ctx.lineWidth = 1.4 * (1 - p) + 0.3;
-      ctx.beginPath(); ctx.arc(r.x, r.y, 6 + (1 - (1 - p) * (1 - p)) * r.maxR, 0, Math.PI * 2); ctx.stroke();
-    }
     for (const s of sparks) {
       const p = s.age / s.dur;
-      const a = Math.sin(p * Math.PI) * 0.95 * k;
+      const a = Math.sin(p * Math.PI) * 0.9 * k;
       const size = s.size * (1.15 - p * 0.45);
       sprite(s.glow, s.x, s.y, size, a);
-      if (s.star) sprite(flareWarm, s.x, s.y, size * 1.9, a * 0.7);
+      if (s.star) sprite(flareWarm, s.x, s.y, size * 1.9, a * 0.65);
     }
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
@@ -844,7 +1083,7 @@
     last = now;
     const t = now / 1000;
     step(dt);
-    if (!isB612() && b612Strength < 0.01 && !sparks.length && !rings.length) {
+    if (!isB612() && b612Strength < 0.01 && !sparks.length && !petals.length) {
       stop();
       releaseCanvas();
       return;
@@ -864,11 +1103,11 @@
     const active = (isB612() || b612Strength >= 0.01) && visible && !document.hidden && !reduceMotion.matches;
     if (active && !running) {
       ensureAssets();
+      if (isB612() && glState === 'idle') idle(() => { if (isB612()) initGl(); });
       if (!canvas.width || !canvas.height) sizeCanvas();
       running = true; last = performance.now(); raf = requestAnimationFrame(frame);
     } else if (!active && running) stop();
     if (!isB612()) hoverKey = '';
-    scheduleHint();
     if (reduceMotion.matches || (!isB612() && b612Strength < 0.01)) releaseCanvas();
   }
 
