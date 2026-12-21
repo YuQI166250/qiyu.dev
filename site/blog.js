@@ -145,6 +145,7 @@
     if (!input || !panel) return;
     let active = -1;
     input.setAttribute('aria-expanded', 'false');
+    if (!input.title) input.title = '快捷键：/ 或 Ctrl+K';
     const setOpen = (open) => {
       panel.hidden = !open;
       input.setAttribute('aria-expanded', String(open));
@@ -182,7 +183,7 @@
     input.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
-      else if (e.key === 'Escape') { setOpen(false); }
+      else if (e.key === 'Escape') { setOpen(false); input.blur(); }
       else if (e.key === 'Enter' && !e.isComposing && isGiftQuery(input.value)) {
         e.preventDefault();
         setOpen(false);
@@ -365,7 +366,15 @@
     <div class="float-bar-progress" aria-hidden="true"></div>`;
     // 导航和搜索框照搬标题区的那一份，当前页面的高亮也一起带过来
     const mastNav = document.querySelector('.masthead .site-nav');
-    if (mastNav) bar.querySelector('.float-bar-nav').innerHTML = mastNav.innerHTML;
+    if (mastNav) {
+      const barNav = bar.querySelector('.float-bar-nav');
+      barNav.innerHTML = mastNav.innerHTML;
+      // 窄屏顶栏只显示图标：补上 title 与 aria-label，悬停和读屏都能认出每个入口
+      barNav.querySelectorAll('a').forEach((a) => {
+        const text = a.textContent.trim();
+        if (text) { a.title = text; a.setAttribute('aria-label', text); }
+      });
+    }
     const mastSearch = document.querySelector('.masthead .site-search');
     if (mastSearch) {
       const barSearch = mastSearch.cloneNode(true);
@@ -375,6 +384,37 @@
       barSearch.querySelector('.search-results').innerHTML = '';
       bar.querySelector('.float-bar-nav').after(barSearch);
       bindSearch(barSearch);
+    }
+    // 顶栏右侧：滚下来看文章时也能随手切换昼夜或退出 B-612（直接复用页头时间开关，状态完全同步）
+    const timeSwitch = document.querySelector('.time-switch');
+    if (timeSwitch) {
+      const themeBtn = document.createElement('button');
+      themeBtn.type = 'button';
+      themeBtn.className = 'float-bar-theme';
+      const ICONS = {
+        toNight: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M14.8 12.6A6 6 0 0 1 7.4 5.2a6 6 0 1 0 7.4 7.4Z"/><path d="M14.6 3.4v2.2M13.5 4.5h2.2"/></svg>',
+        toDay: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.4"/><path d="M10 2.6v1.8M10 15.6v1.8M2.6 10h1.8M15.6 10h1.8M4.8 4.8l1.2 1.2M14 14l1.2 1.2M4.8 15.2 6 14M14 6l1.2-1.2"/></svg>',
+        toSeaside: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.6"/><ellipse cx="10" cy="10" rx="8.2" ry="2.6" transform="rotate(-24 10 10)"/><path d="M15.4 3.4v1.8M14.5 4.3h1.8"/></svg>',
+      };
+      const syncThemeBtn = () => {
+        const t = document.documentElement.dataset.time || 'day';
+        const cfg = t === 'b612'
+          ? { icon: ICONS.toSeaside, label: '回到海边小世界', target: 'b612' }
+          : t === 'night'
+            ? { icon: ICONS.toDay, label: '切换到白天模式', target: 'day' }
+            : { icon: ICONS.toNight, label: '切换到夜晚模式', target: 'night' };
+        themeBtn.innerHTML = cfg.icon;
+        themeBtn.title = cfg.label;
+        themeBtn.setAttribute('aria-label', cfg.label);
+        themeBtn.dataset.target = cfg.target;
+      };
+      themeBtn.addEventListener('click', () => {
+        const btn = timeSwitch.querySelector(`button[data-time="${themeBtn.dataset.target}"]`);
+        if (btn) btn.click();
+      });
+      syncThemeBtn();
+      new MutationObserver(syncThemeBtn).observe(document.documentElement, { attributes: true, attributeFilter: ['data-time'] });
+      bar.querySelector('.float-bar-inner').appendChild(themeBtn);
     }
     bar.inert = true; // 藏起来时不能被 Tab 到
     document.body.appendChild(bar);
@@ -409,6 +449,26 @@
     addEventListener('resize', update);
     update();
   }
+
+  // ---------- 快捷搜索：按 / 或 Ctrl/Cmd + K 直接聚焦当前可见的搜索框 ----------
+  document.addEventListener('keydown', (e) => {
+    if (e.isComposing || e.defaultPrevented) return;
+    const isCmdK = (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k';
+    const isSlash = e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey;
+    if (!isCmdK && !isSlash) return;
+    const tag = document.activeElement?.tagName;
+    if (isSlash && (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || document.activeElement?.isContentEditable)) return;
+    const barInput = document.querySelector('.float-bar.is-shown .float-bar-search input');
+    const mastInput = document.querySelector('.masthead .site-search input');
+    const target = (barInput && barInput.offsetParent !== null) ? barInput : mastInput;
+    if (!target) return;
+    e.preventDefault();
+    if (target === mastInput && mastInput.getBoundingClientRect().top < 0) {
+      window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
+    target.focus();
+    target.select();
+  });
 
   // ---------- 页脚水彩浪：离开屏幕时暂停 SVG 滤镜动画，省电省 GPU ----------
   const footerSea = document.querySelector('.footer-sea');

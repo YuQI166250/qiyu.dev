@@ -1,0 +1,21 @@
+{
+  "name": "QIYU的海边小世界",
+  "short_name": "QIYU",
+  "description": "保持热爱，奔赴山海。",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#fbf7ec",
+  "theme_color": "#fbf7ec",
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

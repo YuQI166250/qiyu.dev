@@ -304,8 +304,14 @@ const hotTags = (tags) => {
   return top.map(([tag, ps]) => `<a href="/tags/#${anchor('t', tag)}" data-weight="${level(ps.length)}" title="${ps.length} 篇">${esc(tag)}</a>`).join('');
 };
 
-const sideCards = (posts) => {
+const sideCards = (posts, { showTools = true } = {}) => {
   const cats = countBy(posts, 'category'), tags = countBy(posts, 'tags');
+  const toolsCard = showTools && TOOLS.length ? `
+<div class="side-card side-tools">
+  <h2 class="side-title"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m12.9 7.1-1.9 3.9-3.9 1.9 1.9-3.9Z"/></svg>小工具</h2>
+  <ul class="side-recent">${TOOLS.slice(0, 3).map((t) => `<li><a href="${t.url}">${esc(t.title)}</a></li>`).join('')}</ul>
+  <p class="side-tools-more"><a href="/tools/">查看全部 ${TOOLS.length} 个小工具 <span aria-hidden="true">→</span></a></p>
+</div>` : '';
   return `<div class="side-card side-cats">
   <h2 class="side-title"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.8 5.6c0-.9.7-1.6 1.6-1.6h3.4l1.6 2h6.2c.9 0 1.6.7 1.6 1.6v7c0 .9-.7 1.6-1.6 1.6H4.4c-.9 0-1.6-.7-1.6-1.6Z"/></svg>分类</h2>
   <ul class="side-list">${cats.map(([c, ps]) => `<li><a href="/categories/#${anchor('c', c)}">${esc(c)}</a><span>${ps.length}</span></li>`).join('')}</ul>
@@ -317,7 +323,7 @@ const sideCards = (posts) => {
 <div class="side-card side-latest">
   <h2 class="side-title"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.6 1.6"/></svg>最近更新</h2>
   <ul class="side-recent">${posts.slice(0, 5).map((p) => `<li><a href="${p.url}">${esc(p.title)}</a></li>`).join('')}</ul>
-</div>`;
+</div>${toolsCard}`;
 };
 
 const ICON_TOC = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5.5h9.5M7 10h9.5M7 14.5h9.5"/><circle cx="3.8" cy="5.5" r=".6"/><circle cx="3.8" cy="10" r=".6"/><circle cx="3.8" cy="14.5" r=".6"/></svg>';
@@ -356,6 +362,7 @@ function shellFrom(index) {
   <title>${esc(title)}</title>${share ? shareTags({ description, ...share }) : ''}
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="${assetUrl('/styles.css')}">${[extraCss].flat().filter(Boolean).map((href) => `\n  <link rel="stylesheet" href="${assetUrl(href)}">`).join('')}
   <link rel="preload" href="/assets/fonts/title-font.woff" as="font" type="font/woff" crossorigin>
   <link rel="alternate" type="application/rss+xml" title="${SITE_NAME}" href="/feed.xml">
@@ -508,7 +515,7 @@ await write('tags/index.html', groupPage('tags', '标签', 't', countBy(posts, '
 
 // 小工具栏目页 + 模拟考试倒计时页
 await write('tools/index.html', page({
-  title: `小工具 · ${TAB_NAME}`, description: `${AUTHOR} 做的一些纯前端实用小工具`, nav: '/tools/', side,
+  title: `小工具 · ${TAB_NAME}`, description: `${AUTHOR} 做的一些纯前端实用小工具`, nav: '/tools/', side: sideCards(posts, { showTools: false }),
   extraCss: '/exam-timer.css',
   share: { path: '/tools/', title: `小工具 · ${SITE_NAME}` },
   main: `<div class="page-card tools-intro">

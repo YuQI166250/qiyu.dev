@@ -852,6 +852,21 @@
     renderTick();
     updateWakeLock();
     scheduleBells();
+    scheduleTick();
+  }
+
+  // 空闲/暂停/交卷时不需要每秒刷 4 次：只对齐到下一分钟刷挂钟；开考后再切回 250ms 刷新
+  let fastTimer = 0, clockTimer = 0;
+  function scheduleTick() {
+    clearInterval(fastTimer); fastTimer = 0;
+    clearTimeout(clockTimer); clockTimer = 0;
+    if (state.phase === 'running' || state.phase === 'overtime') {
+      fastTimer = setInterval(() => renderTick(), 250);
+    } else {
+      const now = new Date();
+      const wait = (60 - now.getSeconds()) * 1000 - now.getMilliseconds() + 60;
+      clockTimer = setTimeout(() => { updateWallClock(); scheduleTick(); }, Math.max(200, wait));
+    }
   }
 
   // 切到别的标签页久了，浏览器会把 setInterval 降到约一分钟一次，铃声可能晚响；
@@ -1089,7 +1104,16 @@
 
   document.addEventListener('visibilitychange', () => {
     renderTick();
+    scheduleTick();
     if (!document.hidden) updateWakeLock();
+  });
+
+  // 考试进行中防误关标签页或误点导航离开
+  window.addEventListener('beforeunload', (e) => {
+    if (state.phase === 'running' || state.phase === 'overtime') {
+      e.preventDefault();
+      e.returnValue = '';
+    }
   });
 
   // 初始化
@@ -1097,5 +1121,4 @@
   syncBellUi();
   syncSetupInputs();
   syncControls();
-  setInterval(() => renderTick(), 250);
 })();
