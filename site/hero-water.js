@@ -18,7 +18,7 @@
     desktop: {
       mask: 'assets/hero/hero-seaside-desktop-mask.png', horizon: 0.436, grid: [200, 100],
       boat: [0.645, 0.495, 0.69, 0.645], pivot: [0.666, 0.635],
-      moon: [1238 / 1774, 129 / 887, 64 / 1774, 64 / 887],
+      moon: [0.7035, 0.1504, 64 / 1774, 64 / 887],
       lighthouse: [1433.4 / 1774, 281.0 / 887, 2.0, 1.0],
     },
     mobile: {
@@ -391,7 +391,8 @@
     }
     if (sceneKey !== src) { release(maskImg); if (picture !== img) release(picture); return; }
 
-    scene = { ...def };
+    // ImageBitmap 的 width/height 才是图片真实的物理像素（srcset + sizes 会让 img.naturalWidth 按密度缩水）
+    scene = { ...def, texW: picture.width || img.naturalWidth, texH: picture.height || img.naturalHeight };
     upload(0, textures.image, picture);
     upload(1, textures.mask, maskImg);
     if (picture !== img) release(picture);
@@ -511,7 +512,7 @@
     if (!scene) return;
     const rect = figure.getBoundingClientRect();
     boxW = rect.width; boxH = rect.height;
-    const iw = img.naturalWidth, ih = img.naturalHeight;
+    const iw = scene.texW || img.naturalWidth, ih = scene.texH || img.naturalHeight;
     const boxAspect = rect.width / rect.height, imgAspect = iw / ih;
     const sx = boxAspect > imgAspect ? 1 : boxAspect / imgAspect;
     const sy = boxAspect > imgAspect ? imgAspect / boxAspect : 1;

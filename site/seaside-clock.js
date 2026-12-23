@@ -77,6 +77,27 @@
     if (document.readyState === 'complete') later(); else addEventListener('load', later, { once: true });
   }
 
+  // 海边三时段插画（白天/黄昏/夜晚）：普通屏用 1200/1774 宽，高清屏和手机用原生 2816×1408 / 1056×1408 高清版。
+  // 清单集中在这里，seaside-time.js 读同一份，预加载和实际渲染的 srcset/sizes 完全一致、不会重复下载。
+  const SEASIDE = {
+    sizes: '(min-width: 1240px) 1260px, calc(100vw - 16px)',
+    mobileSizes: '100vw',
+    day: {
+      srcset: '/assets/hero/hero-seaside-desktop-1200.webp 1200w, /assets/hero/hero-seaside-desktop.webp 1774w, /assets/hero/hero-seaside-desktop-2x.webp 2816w',
+      mobileSrcset: '/assets/hero/hero-seaside-mobile-crop.webp 665w, /assets/hero/hero-seaside-mobile-crop-2x.webp 1056w',
+    },
+    dusk: {
+      src: '/assets/hero/hero-seaside-desktop-dusk-1200.webp',
+      srcset: '/assets/hero/hero-seaside-desktop-dusk-1200.webp 1200w, /assets/hero/hero-seaside-desktop-dusk.webp 1774w, /assets/hero/hero-seaside-desktop-dusk-2x.webp 2816w',
+      mobileSrcset: '/assets/hero/hero-seaside-mobile-dusk.webp 665w, /assets/hero/hero-seaside-mobile-dusk-2x.webp 1056w',
+    },
+    night: {
+      src: '/assets/hero/hero-seaside-desktop-night-1200.webp',
+      srcset: '/assets/hero/hero-seaside-desktop-night-1200.webp 1200w, /assets/hero/hero-seaside-desktop-night.webp 1774w, /assets/hero/hero-seaside-desktop-night-2x.webp 2816w',
+      mobileSrcset: '/assets/hero/hero-seaside-mobile-night.webp 665w, /assets/hero/hero-seaside-mobile-night-2x.webp 1056w',
+    },
+  };
+
   // B-612 插画：普通屏用 1774 宽，高清屏（系统缩放 125% 起）和手机用 2 倍版（scripts/upscale-hero.py 生成：原画放大 2 倍，只锐化亮度）。
   // sizes 写 1774px：浏览器在 1 倍屏上正好选 1774 宽那张，不会因为差一点就去下 2 倍版。
   // 手机竖图按高度铺满，实际显示宽度约是屏幕宽的 1.7 倍
@@ -97,7 +118,7 @@
     link.href = time === 'b612' ? B612_FAVICON : link.dataset.seasideHref;
   }
 
-  window.seaClock = { at, untilNext, KEY, WORLD_KEY, mode: manual ? 'manual' : 'auto', initial, showDay, ensureDay, syncFavicon, B612 };
+  window.seaClock = { at, untilNext, KEY, WORLD_KEY, mode: manual ? 'manual' : 'auto', initial, showDay, ensureDay, syncFavicon, SEASIDE, B612 };
 
   // 尽早开始下载首屏那个时间的插画（宽屏横图、窄屏或竖屏用手机竖图）
   // 只有首页的海景是首屏主视觉，加 fetchpriority="high"；子页面顶部是矮横幅，不与字体/正文封面抢带宽
@@ -117,7 +138,7 @@
   };
 
   if (initial === 'day') {
-    if (isHome) preload('/assets/hero/hero-seaside-desktop-1200.webp 1200w, /assets/hero/hero-seaside-desktop.webp 1774w', '/assets/hero/hero-seaside-mobile-crop.webp 665w');
+    if (isHome) preload(SEASIDE.day.srcset, SEASIDE.day.mobileSrcset, SEASIDE.sizes, SEASIDE.mobileSizes);
     return;
   }
   const root = document.documentElement;
@@ -131,8 +152,8 @@
   if (initial === 'b612') {
     preload(B612.srcset, B612.mobileSrcset, B612.sizes, B612.mobileSizes);
   } else {
-    preload(`/assets/hero/hero-seaside-desktop-${initial}-1200.webp 1200w, /assets/hero/hero-seaside-desktop-${initial}.webp 1774w`,
-      `/assets/hero/hero-seaside-mobile-${initial}.webp 665w`);
+    const sc = SEASIDE[initial] || SEASIDE.day;
+    preload(sc.srcset, sc.mobileSrcset, SEASIDE.sizes, SEASIDE.mobileSizes);
   }
   // 万一后面的脚本没能运行，也不要让海景一直藏着
   setTimeout(() => root.classList.remove('time-boot', 'time-instant'), 8000);

@@ -32,6 +32,20 @@
   let lastSeaside = '';
 
   // ---------- 黄昏、夜晚、B-612 三层叠图 ----------
+  const SEASIDE = (clock && clock.SEASIDE) || {
+    sizes: '(min-width: 1240px) 1260px, calc(100vw - 16px)',
+    mobileSizes: '100vw',
+    dusk: {
+      src: '/assets/hero/hero-seaside-desktop-dusk-1200.webp',
+      srcset: '/assets/hero/hero-seaside-desktop-dusk-1200.webp 1200w, /assets/hero/hero-seaside-desktop-dusk.webp 1774w, /assets/hero/hero-seaside-desktop-dusk-2x.webp 2816w',
+      mobileSrcset: '/assets/hero/hero-seaside-mobile-dusk.webp 665w, /assets/hero/hero-seaside-mobile-dusk-2x.webp 1056w',
+    },
+    night: {
+      src: '/assets/hero/hero-seaside-desktop-night-1200.webp',
+      srcset: '/assets/hero/hero-seaside-desktop-night-1200.webp 1200w, /assets/hero/hero-seaside-desktop-night.webp 1774w, /assets/hero/hero-seaside-desktop-night-2x.webp 2816w',
+      mobileSrcset: '/assets/hero/hero-seaside-mobile-night.webp 665w, /assets/hero/hero-seaside-mobile-night-2x.webp 1056w',
+    },
+  };
   const B612 = (clock && clock.B612) || {
     srcset: '/assets/hero/hero-b612-desktop-1200.webp 1200w, /assets/hero/hero-b612-desktop.webp 1776w, /assets/hero/hero-b612-desktop-2x.webp 2688w',
     sizes: '(max-width: 640px) 100vw, 1776px',
@@ -49,9 +63,9 @@
     const el = document.createElement('img');
     el.alt = '';
     el.width = time === 'b612' ? 1776 : 1774; el.height = time === 'b612' ? 999 : 887;
-    // B-612 有 2 倍高清版：图片清单和尺寸要与 seaside-clock.js 里的预加载完全一致，才不会重复下载
-    if (time === 'b612') source.sizes = B612.mobileSizes;
-    el.sizes = time === 'b612' ? B612.sizes : img.sizes;
+    // 图片清单和尺寸与 seaside-clock.js 里的预加载完全一致，才不会重复下载
+    source.sizes = time === 'b612' ? B612.mobileSizes : SEASIDE.mobileSizes;
+    el.sizes = time === 'b612' ? B612.sizes : SEASIDE.sizes;
     el.decoding = 'async';
     picture.append(source, el);
     layers[time] = { picture, source, img: el, loading: null };
@@ -74,9 +88,10 @@
           el.srcset = B612.srcset;
           el.src = '/assets/hero/hero-b612-desktop.webp';
         } else {
-          layer.source.srcset = `/assets/hero/hero-seaside-mobile-${time}.webp`;
-          el.srcset = `/assets/hero/hero-seaside-desktop-${time}-1200.webp 1200w, /assets/hero/hero-seaside-desktop-${time}.webp 1774w`;
-          el.src = `/assets/hero/hero-seaside-desktop-${time}-1200.webp`;
+          const sc = SEASIDE[time];
+          layer.source.srcset = sc.mobileSrcset;
+          el.srcset = sc.srcset;
+          el.src = sc.src;
         }
         el.style.opacity = '0';
       })

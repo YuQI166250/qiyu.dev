@@ -26,12 +26,12 @@
   <link rel="preload" href="/assets/fonts/title-font.woff" as="font" type="font/woff" crossorigin>
   <link rel="alternate" type="application/rss+xml" title="QIYU的海边小世界" href="/feed.xml">
   <!-- 同步执行：先按本地时间定好首屏是白天、黄昏还是夜晚，避免先闪一下白天 -->
-  <script src="seaside-clock.js?v=50dcb852"></script>
-  <script src="hero-water.js?v=18628638" defer></script>
+  <script src="seaside-clock.js?v=1aa703f0"></script>
+  <script src="hero-water.js?v=c3291a3d" defer></script>
   <script src="cat.js?v=93fa80b2" defer></script>
   <script src="b612.js?v=5562a7c7" defer></script>
   <script src="ambience.js?v=329aeb42" defer></script>
-  <script src="seaside-time.js?v=f750a1db" defer></script>
+  <script src="seaside-time.js?v=75dbd9f7" defer></script>
   <script src="bottle.js?v=91a8e1da" defer></script>
   <script src="season.js?v=c195e02d" defer></script>
   <script src="blog.js?v=e9f752ea" defer></script>
@@ -114,18 +114,18 @@
       <figure class="panorama is-full" id="seaside">
         <!-- 白天插画的地址放在 data- 属性上，由下面的小脚本交给 seaside-clock.js：首屏是黄昏、夜晚时先不下载它 -->
         <picture>
-          <source media="(max-width: 640px), (max-aspect-ratio: 3/4)" data-srcset="assets/hero/hero-seaside-mobile-crop.webp" width="665" height="887">
+          <source media="(max-width: 640px), (max-aspect-ratio: 3/4)" data-srcset="assets/hero/hero-seaside-mobile-crop.webp 665w, assets/hero/hero-seaside-mobile-crop-2x.webp 1056w" sizes="100vw" width="665" height="887">
           <img data-src="assets/hero/hero-seaside-desktop-1200.webp"
-               data-srcset="assets/hero/hero-seaside-desktop-1200.webp 1200w, assets/hero/hero-seaside-desktop.webp 1774w"
+               data-srcset="assets/hero/hero-seaside-desktop-1200.webp 1200w, assets/hero/hero-seaside-desktop.webp 1774w, assets/hero/hero-seaside-desktop-2x.webp 2816w"
                sizes="(min-width: 1240px) 1260px, calc(100vw - 16px)"
                width="1774" height="887" fetchpriority="high"
                alt="水彩画：柠檬藤架下的石砌露台，一只猫趴在矮墙上晒太阳，远处是蓝色海湾、帆船和山坡上的白色灯塔。">
         </picture><script>(function (p) { if (window.seaClock) return seaClock.showDay(p); p.querySelectorAll("source, img").forEach(function (e) { if (e.dataset.srcset) e.srcset = e.dataset.srcset; if (e.dataset.src) e.src = e.dataset.src; }); })(document.currentScript.previousElementSibling);</script>
         <noscript>
           <picture>
-          <source media="(max-width: 640px), (max-aspect-ratio: 3/4)" srcset="assets/hero/hero-seaside-mobile-crop.webp" width="665" height="887">
+          <source media="(max-width: 640px), (max-aspect-ratio: 3/4)" srcset="assets/hero/hero-seaside-mobile-crop.webp 665w, assets/hero/hero-seaside-mobile-crop-2x.webp 1056w" sizes="100vw" width="665" height="887">
           <img src="assets/hero/hero-seaside-desktop-1200.webp"
-               srcset="assets/hero/hero-seaside-desktop-1200.webp 1200w, assets/hero/hero-seaside-desktop.webp 1774w"
+               srcset="assets/hero/hero-seaside-desktop-1200.webp 1200w, assets/hero/hero-seaside-desktop.webp 1774w, assets/hero/hero-seaside-desktop-2x.webp 2816w"
                sizes="(min-width: 1240px) 1260px, calc(100vw - 16px)"
                width="1774" height="887" fetchpriority="high"
                alt="水彩画：柠檬藤架下的石砌露台，一只猫趴在矮墙上晒太阳，远处是蓝色海湾、帆船和山坡上的白色灯塔。">
