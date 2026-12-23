@@ -1483,23 +1483,33 @@
       text-shadow: 0 1px 8px rgba(4, 8, 16, 0.7);
     }
 
-    .parcel-footer.has-ending {
+    .ending-btn {
+      position: relative;
+      z-index: 1;
+      display: block;
+      width: 100%;
+      margin: 16px 0 0;
+      padding: 14px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 250, 232, 0.95);
+      background: linear-gradient(180deg, #fff3d6 0%, #f9cf92 100%);
+      font: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: #6b3428;
       cursor: pointer;
-      animation: footerGlow 2.8s ease-in-out infinite;
+      scroll-margin-bottom: 18px;
+      animation: endingBtnGlow 2.4s ease-in-out infinite;
     }
 
-    @keyframes footerGlow {
-      0%, 100% { box-shadow: 0 0 0 1px rgba(246, 196, 102, 0.22), 0 0 10px rgba(246, 196, 102, 0.08); }
-      50% { box-shadow: 0 0 0 1px rgba(246, 196, 102, 0.55), 0 0 24px rgba(246, 196, 102, 0.34); }
+    .ending-btn:active {
+      background: linear-gradient(180deg, #fbe6bb 0%, #f2c07c 100%);
     }
 
-    .ending-hint {
-      margin: 9px 0 0;
-      text-align: center;
-      font-size: 11.5px;
-      letter-spacing: 0.08em;
-      color: rgba(250, 236, 206, 0.72);
-      text-shadow: 0 1px 8px rgba(4, 8, 16, 0.8);
+    @keyframes endingBtnGlow {
+      0%, 100% { box-shadow: 0 6px 18px rgba(255, 190, 130, 0.3); }
+      50% { box-shadow: 0 6px 30px rgba(255, 212, 150, 0.8); }
     }
 
     .jump-gift-btn {
@@ -1518,6 +1528,14 @@
       letter-spacing: 0.04em;
       color: #fffaf0;
       cursor: pointer;
+    }
+
+    .jump-gift-btn + .jump-gift-btn {
+      margin-top: 0;
+      border-color: rgba(190, 146, 78, 0.8);
+      background: linear-gradient(180deg, #fff8e8 0%, #fbe0b2 100%);
+      box-shadow: none;
+      color: #6b3428;
     }
 
     .jump-gift-btn:active {
@@ -1609,7 +1627,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .parcel-footer.has-ending { animation: none; }
+      .ending-btn { animation: none; }
       .ending-screen.visible .ending-message span,
       .ending-screen.visible .ending-sign { transition: none; }
     }
@@ -2192,6 +2210,7 @@
             <p id="passcode-error" class="passcode-error"></p>
           </div>
           <button id="jump-gift-btn" class="jump-gift-btn hidden" type="button">已经拆过啦 · 直接看红包</button>
+          <button id="jump-snow-btn" class="jump-gift-btn hidden" type="button">❄ 还有最后一场雪没看</button>
         </div>
 
         <div class="envelope-flap-wrap">
@@ -2566,13 +2585,13 @@
           </div>
         </div>
 
+        <button id="ending-btn" class="ending-btn hidden" type="button"></button>
         <p class="parcel-footer" id="footer-note">圣诞快乐，今天也开心一点。</p>
-        <p class="ending-hint hidden" id="ending-hint"></p>
       </div>
     </section>
   </main>
 
-  <!-- 结尾彩蛋：刮开奖券后，轻触落款打开 -->
+  <!-- 结尾彩蛋：刮开奖券后点按钮打开；领完红包回来会自动打开一次 -->
   <div id="ending-screen" class="ending-screen" role="dialog" aria-label="最后一句话" aria-hidden="true" tabindex="-1">
     <canvas id="ending-canvas" aria-hidden="true"></canvas>
     <div class="ending-body">
@@ -2620,7 +2639,7 @@
           codeTipText: "打开支付宝 → 搜索「口令红包」，粘贴上面的口令就能领"
         },
         footerNote: "圣诞快乐，今天也开心一点。",
-        endingHint: "",
+        endingButton: "",
         endingMessage: ""
       };
 
@@ -2644,12 +2663,14 @@
         const saved = JSON.parse(localStorage.getItem("christmas-gift") || "null");
         if (lockedCode && saved && saved.lock === lockedCode && saved.code) opened = saved;
       } catch (e) {}
-      function rememberGift(scratched) {
+      const giftState = opened || {};
+      function rememberGift(change) {
+        Object.assign(giftState, change);
         if (!lockedCode || !activeAlipayCode) return;
         try {
           localStorage.setItem(
             "christmas-gift",
-            JSON.stringify({ lock: lockedCode, code: activeAlipayCode, scratched })
+            JSON.stringify(Object.assign({}, giftState, { lock: lockedCode, code: activeAlipayCode }))
           );
         } catch (e) {}
       }
@@ -2742,6 +2763,9 @@
       if (opened && opened.scratched) {
         $("open-btn-text").textContent = "轻触火漆印章，再拆一次";
         $("jump-gift-btn").classList.remove("hidden");
+        if (opened.copied && !opened.seen && String(activeCfg.endingMessage || "").trim()) {
+          $("jump-snow-btn").classList.remove("hidden");
+        }
       }
 
       $("passcode-input").addEventListener("input", () => {
@@ -3819,7 +3843,7 @@
           }
           unlocking = false;
           $("alipay-code-value").textContent = activeAlipayCode;
-          rememberGift(false);
+          rememberGift({});
           input.blur();
         }
 
@@ -3878,6 +3902,10 @@
       }
 
       $("jump-gift-btn").addEventListener("click", jumpToGift);
+      $("jump-snow-btn").addEventListener("click", () => {
+        jumpToGift();
+        openEnding();
+      });
       $("wax-seal-btn").addEventListener("click", unsealAndEnter);
       $("open-btn").addEventListener("click", unsealAndEnter);
       $("passcode-input").addEventListener("keydown", (e) => {
@@ -5115,28 +5143,25 @@
         scratchCanvas.classList.add("cleared");
         scratchBox.classList.add("revealed");
         $("copy-area").classList.add("visible");
-        if (firstTime) rememberGift(true);
+        if (firstTime) rememberGift({ scratched: true });
         enableEnding();
       }
 
       // ========================================
-      // 结尾彩蛋：刮开奖券后轻触落款，下一场金色的雪
+      // 结尾彩蛋：刮开奖券后出现按钮，下一场金色的雪
       // ========================================
       const endingScreen = $("ending-screen");
       const endingCanvas = $("ending-canvas");
       const endingCtx = endingCanvas.getContext("2d");
-      const footerNote = $("footer-note");
+      const endingBtn = $("ending-btn");
       let endingOpen = false;
       let endingEnabled = false;
 
       function enableEnding() {
         if (endingEnabled || !String(activeCfg.endingMessage || "").trim()) return;
         endingEnabled = true;
-        footerNote.classList.add("has-ending");
-        footerNote.setAttribute("role", "button");
-        footerNote.tabIndex = 0;
-        $("ending-hint").textContent = activeCfg.endingHint || "";
-        $("ending-hint").classList.remove("hidden");
+        endingBtn.textContent = activeCfg.endingButton || "❄ 还有最后一场雪";
+        endingBtn.classList.remove("hidden");
 
         String(activeCfg.endingMessage).trim().split("\n").forEach((line, i) => {
           const el = document.createElement("span");
@@ -5147,22 +5172,29 @@
         $("ending-sign").textContent = `—— ${activeCfg.sender}`;
         $("ending-sign").style.setProperty("--line", $("ending-message").children.length);
 
-        footerNote.addEventListener("click", openEnding);
-        footerNote.addEventListener("keydown", (e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            openEnding();
-          }
-        });
+        endingBtn.addEventListener("click", openEnding);
         endingScreen.addEventListener("click", closeEnding);
         document.addEventListener("keydown", (e) => {
           if (e.key === "Escape") closeEnding();
         });
       }
 
+      // 复制口令后多半会切去支付宝：等她领完回来，雪自己落下来（只自动一次）
+      let leftForAlipay = false;
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          leftForAlipay = Boolean(giftState.copied) && scratchRevealed;
+        } else if (leftForAlipay && !giftState.seen) {
+          setTimeout(() => {
+            if (!document.hidden && !giftState.seen) openEnding();
+          }, 900);
+        }
+      });
+
       function openEnding() {
-        if (endingOpen) return;
+        if (endingOpen || !endingEnabled) return;
         endingOpen = true;
+        rememberGift({ seen: true });
         document.documentElement.style.overflow = "hidden";
         endingScreen.classList.add("visible");
         endingScreen.setAttribute("aria-hidden", "false");
@@ -5180,7 +5212,7 @@
         document.documentElement.style.overflow = "";
         endingScreen.classList.remove("visible");
         endingScreen.setAttribute("aria-hidden", "true");
-        footerNote.focus({ preventScroll: true });
+        endingBtn.focus({ preventScroll: true });
       }
 
       let endingRun = 0;
@@ -5193,12 +5225,13 @@
         endingCanvas.height = h * dpr;
         endingCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         // 从屏幕上方开始落，像雪刚刚下起来
-        const snow = Array.from({ length: Math.min(200, Math.round(w / 3.2)) }, () => {
+        const snow = Array.from({ length: Math.min(260, Math.round(w / 2.2)) }, () => {
           const depth = Math.random();
           return {
             x: Math.random() * w,
-            y: -20 - Math.random() * h * 1.1,
-            size: 3 + depth * depth * 11,
+            y: -20 - Math.random() * h * 0.9,
+            size: 3.5 + depth * depth * 13,
+            crystal: Math.random() < 0.14,
             speed: 0.9 + depth * 1.5,
             phase: Math.random() * Math.PI * 2,
             alpha: 0.35 + Math.random() * 0.6,
@@ -5224,6 +5257,7 @@
             }
             endingCtx.globalAlpha = f.alpha * (0.72 + 0.28 * Math.sin(f.phase * 2));
             endingCtx.drawImage(f.sprite, f.x - f.size, f.y - f.size, f.size * 2, f.size * 2);
+            if (f.crystal) drawCrystalSnowflake(endingCtx, f.x, f.y, 7 + f.size * 0.6, f.phase * 0.4, 0.9);
           }
           requestAnimationFrame(frame);
         };
@@ -5368,9 +5402,9 @@
             setTimeout(() => playChime(1046.5, 0.55, 0.055), 120);
             if (window.innerWidth < 640) {
               setTimeout(() => {
-                const rect = copyArea.getBoundingClientRect();
-                if (rect.bottom > window.innerHeight - 12) {
-                  copyArea.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                const target = endingEnabled ? endingBtn : copyArea;
+                if (target.getBoundingClientRect().bottom > window.innerHeight - 12) {
+                  target.scrollIntoView({ behavior: "smooth", block: "nearest" });
                 }
               }, 260);
             }
@@ -5437,6 +5471,7 @@
       $("copy-btn").addEventListener("click", async () => {
         const textToCopy = activeAlipayCode || $("alipay-code-value").textContent;
         const copied = await copyTextSafe(textToCopy);
+        rememberGift({ copied: true });
         const btn = $("copy-btn");
         const defaultBtnText = activeTicket.copyButtonText || "点击复制支付宝红包口令";
         if (copied) {
@@ -5446,7 +5481,9 @@
           copyBtnResetTimer = setTimeout(() => {
             btn.textContent = defaultBtnText;
           }, 1800);
-          $("copy-status").textContent = "复制好啦！去支付宝搜「口令红包」粘贴就行~";
+          $("copy-status").textContent = giftState.seen || !endingEnabled
+            ? "复制好啦！去支付宝搜「口令红包」粘贴就行~"
+            : "复制好啦！领完记得回来，还有最后一场雪 ❄";
         } else {
           $("copy-status").textContent = "长按上方红框里的口令文字就能复制啦~";
         }
