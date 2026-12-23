@@ -52,9 +52,9 @@ window.GIFT_CONFIG = {
     // ★ 真实口令不要直接写在这里（仓库公开，谁都能看到）。
     //   运行 node scripts/lock-gift-code.mjs，输入暗号和口令，会自动填好 alipayLocked。
     alipayCode: "",
-    alipayLocked: "",
+    alipayLocked: "v1.H3w9gfNOwsPAquzeoUON5vHkfyn1az2JDl7cC8e+YOI2HSsAiZTtM0X7ET9JmC2NyrHjTA==",
     copyButtonText: "点击复制支付宝红包口令",
-    codeTipText: "打开支付宝 → 搜索「红包」粘贴上面口令就能领"
+    codeTipText: "打开支付宝 → 搜索「口令红包」，粘贴上面的口令就能领"
   },
 
   // 结尾落款

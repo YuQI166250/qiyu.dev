@@ -2373,7 +2373,7 @@
                   <button id="copy-btn" class="primary-btn" type="button">
                     点击复制支付宝红包口令
                   </button>
-                  <div class="copy-tip" id="copy-tip-text">打开支付宝 → 搜索「红包」粘贴上面口令就能领</div>
+                  <div class="copy-tip" id="copy-tip-text">打开支付宝 → 搜索「口令红包」，粘贴上面的口令就能领</div>
                   <div id="copy-status" class="copy-status"></div>
                 </div>
 
@@ -2459,7 +2459,7 @@
           alipayCode: "",
           alipayLocked: "",
           copyButtonText: "点击复制支付宝红包口令",
-          codeTipText: "打开支付宝 → 搜索「红包」粘贴上面口令就能领"
+          codeTipText: "打开支付宝 → 搜索「口令红包」，粘贴上面的口令就能领"
         },
         footerNote: "圣诞快乐，今天也开心一点。"
       };
@@ -2523,10 +2523,15 @@
       $("ink-stamp").textContent = activeTicket.revealStamp || "已生效";
       $("reveal-amount").textContent = activeTicket.amount || "52.0";
       $("reveal-text").textContent = activeTicket.revealText;
-      $("alipay-code-value").textContent = activeAlipayCode || "请在 config.js 填入支付宝口令";
+      $("alipay-code-value").textContent = activeAlipayCode || "红包还在路上，晚一点再来看看~";
       $("copy-btn").textContent = activeTicket.copyButtonText || "点击复制支付宝红包口令";
-      $("copy-tip-text").textContent = activeTicket.codeTipText || "打开支付宝 → 搜索「红包」粘贴上面口令就能领";
+      $("copy-tip-text").textContent = activeTicket.codeTipText || "打开支付宝 → 搜索「口令红包」，粘贴上面的口令就能领";
       $("footer-note").textContent = activeCfg.footerNote;
+      // 口令还没填好时，不显示复制按钮和领取说明
+      if (!needsPasscode && !activeAlipayCode) {
+        $("copy-btn").style.display = "none";
+        $("copy-tip-text").style.display = "none";
+      }
 
       if (activeCfg.startDate) {
         const start = new Date(activeCfg.startDate + "T00:00:00");
@@ -4979,7 +4984,7 @@
           copyBtnResetTimer = setTimeout(() => {
             btn.textContent = defaultBtnText;
           }, 1800);
-          $("copy-status").textContent = "口令已复制！打开支付宝搜索「红包」直接粘贴就行~";
+          $("copy-status").textContent = "复制好啦！去支付宝搜「口令红包」粘贴就行~";
         } else {
           $("copy-status").textContent = "长按上方红框里的口令文字就能复制啦~";
         }
