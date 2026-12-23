@@ -473,3 +473,6 @@ body.exam-immersive-open .site-header .time-switch { visibility: hidden; pointer
 :root[data-time="b612"] :is(.setup-subject-input, .custom-min-row input, .setup-select, .bd-name-input):focus {
   border-color: var(--sea); box-shadow: 0 0 0 3px rgb(239 197 106 / .2);
 }
+:root[data-time="b612"] .summary-breakdown { background: rgb(14 21 44 / .62); border-color: rgb(255 224 148 / .14); }
+:root[data-time="b612"] .bd-name-input { border-color: rgb(255 224 148 / .18); }
+:root[data-time="b612"] .bd-name-input:hover { border-color: rgb(239 197 106 / .42); background: rgb(255 224 148 / .06); }

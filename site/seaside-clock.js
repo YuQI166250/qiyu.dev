@@ -87,7 +87,17 @@
     mobileSizes: '170vw',
   };
 
-  window.seaClock = { at, untilNext, KEY, WORLD_KEY, mode: manual ? 'manual' : 'auto', initial, showDay, ensureDay, B612 };
+  const B612_FAVICON = 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#0c1226"/><circle cx="32" cy="48" r="24" fill="#1e366b" opacity=".55"/><path d="M39 16a15 15 0 1 0 11 23 12 12 0 1 1-11-23Z" fill="#f2cd7a"/><circle cx="17" cy="20" r="2.2" fill="#fff4cc"/><circle cx="46" cy="45" r="1.8" fill="#d4e6ff"/><circle cx="22" cy="47" r="1.5" fill="#ffe6a8"/></svg>'
+  );
+  function syncFavicon(time) {
+    const link = document.querySelector && document.querySelector('link[rel="icon"]');
+    if (!link) return;
+    if (!link.dataset.seasideHref) link.dataset.seasideHref = link.getAttribute('href') || '/favicon.svg';
+    link.href = time === 'b612' ? B612_FAVICON : link.dataset.seasideHref;
+  }
+
+  window.seaClock = { at, untilNext, KEY, WORLD_KEY, mode: manual ? 'manual' : 'auto', initial, showDay, ensureDay, syncFavicon, B612 };
 
   // 尽早开始下载首屏那个时间的插画（宽屏横图、窄屏或竖屏用手机竖图）
   // 只有首页的海景是首屏主视觉，加 fetchpriority="high"；子页面顶部是矮横幅，不与字体/正文封面抢带宽
@@ -117,6 +127,7 @@
   if (initial === 'b612' && document.title) document.title = document.title.replace('海边小世界', '星空小世界');
   const themeMeta = document.querySelector && document.querySelector('meta[name="theme-color"]');
   if (themeMeta) themeMeta.content = { dusk: '#fbeee3', night: '#111a33', b612: '#0c1226' }[initial] || '#fbf7ec';
+  syncFavicon(initial);
   if (initial === 'b612') {
     preload(B612.srcset, B612.mobileSrcset, B612.sizes, B612.mobileSizes);
   } else {

@@ -218,6 +218,7 @@
     img.alt = ALT[time];
     syncBrand(time, instant);
     if (themeMeta) themeMeta.content = THEME[time];
+    if (clock && clock.syncFavicon) clock.syncFavicon(time);
     fadeTo(time, instant);
     if (instant) requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('time-instant')));
     else root.classList.remove('time-instant');
@@ -323,6 +324,7 @@
         ? (readSeasideOrigin() === 'auto' || !readSeasideOrigin() ? (clock ? clock.at() : 'day') : readSeasideOrigin())
         : 'b612';
       load(next).catch(() => {});
+      if (next === 'b612') figure.dispatchEvent(new CustomEvent('b612-warm'));
     };
     b612Btn.addEventListener('pointerenter', warmToggleTarget);
     b612Btn.addEventListener('focusin', warmToggleTarget);

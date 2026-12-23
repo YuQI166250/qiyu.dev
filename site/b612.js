@@ -1099,11 +1099,23 @@
     raf = 0;
   }
 
+  let glWarmMask = '';
+  function prewarmGl() {
+    if (reduceMotion.matches) return;
+    if (glState === 'idle') initGl();
+    const kind = window.matchMedia('(max-width: 640px), (max-aspect-ratio: 3/4)').matches ? 'mobile' : 'desktop';
+    const url = GL_SCENES[kind].mask;
+    if (glWarmMask !== url) {
+      glWarmMask = url;
+      fetch(url).catch(() => {});
+    }
+  }
+
   function update() {
     const active = (isB612() || b612Strength >= 0.01) && visible && !document.hidden && !reduceMotion.matches;
     if (active && !running) {
       ensureAssets();
-      if (isB612() && glState === 'idle') idle(() => { if (isB612()) initGl(); });
+      if (isB612() && glState === 'idle') initGl();
       if (!canvas.width || !canvas.height) sizeCanvas();
       running = true; last = performance.now(); raf = requestAnimationFrame(frame);
     } else if (!active && running) stop();
@@ -1117,6 +1129,7 @@
   document.addEventListener('visibilitychange', update);
   reduceMotion.addEventListener('change', update);
   figure.addEventListener('seatime', update);
+  figure.addEventListener('b612-warm', () => idle(prewarmGl), { once: true });
   new MutationObserver(update).observe(document.documentElement, { attributes: true, attributeFilter: ['data-time'] });
   schedulePlace();
   update();

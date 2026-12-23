@@ -424,13 +424,22 @@
       lastClickCry = now;
       cryOnce();
     });
-    // 点 B-612 彩蛋时：若开启了「听听星空」，随之拨亮一粒星铃余韵
+    // 点 B-612 彩蛋时：若开启了「听听星空」，随之拨亮星铃余韵（弯月召流星为三音上行风铃，星信为柔和双音）
     figure.addEventListener('b612-chime', (e) => {
       if (!wanted || !ctx || ctx.state !== 'running' || !hasAudio() || document.hidden || timeMix.star <= 0.2) return;
       const now = performance.now();
       if (now - lastStarPluck < 450) return;
       lastStarPluck = now;
-      starPluck(SPOT_NOTES[e.detail] || 554.37, 0, 0.042);
+      if (e.detail === 'moon') {
+        starPluck(622.25, 0, 0.032);
+        starPluck(830.61, 0.11, 0.034);
+        starPluck(1108.73, 0.23, 0.028);
+      } else if (e.detail === 'star-mail') {
+        starPluck(554.37, 0, 0.030);
+        starPluck(830.61, 0.13, 0.032);
+      } else {
+        starPluck(SPOT_NOTES[e.detail] || 554.37, 0, 0.042);
+      }
     });
   }
 

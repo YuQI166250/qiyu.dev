@@ -12,11 +12,43 @@
   if (!figure || !img || !bottle || !letter || typeof letter.showModal !== 'function') return;
 
   const bottleImg = bottle.querySelector('.bottle-img');
+  const toEl = letter.querySelector('.letter-to');
   const text = letter.querySelector('.letter-text');
   const sign = letter.querySelector('.letter-sign');
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const SRC = 'assets/decor/message-bottle.webp';
   const RATIO = 101 / 240; // 素材高宽比
+
+  // 星空专属「星信」按钮：在 B-612 星海里停留一会儿后，一颗微光许愿星悄悄落在星海之上轻轻摇曳，点开是一张深空描金星信
+  const starBtn = document.createElement('button');
+  starBtn.type = 'button';
+  starBtn.className = 'star-mail';
+  starBtn.setAttribute('aria-label', '星海里飘来的许愿星信');
+  starBtn.setAttribute('aria-haspopup', 'dialog');
+  starBtn.hidden = true;
+  starBtn.innerHTML = '<span class="star-mail-halo" aria-hidden="true"></span><span class="star-mail-bob" aria-hidden="true"><svg viewBox="0 0 36 36"><path d="M18 3.5c1.1 8.4 4.1 11.4 12.5 12.5-8.4 1.1-11.4 4.1-12.5 12.5-1.1-8.4-4.1-11.4-12.5-12.5 8.4-1.1 11.4-4.1 12.5-12.5Z"/></svg></span>';
+  bottle.after(starBtn);
+
+  const STAR_LETTERS = [
+    '我在银河转弯的地方折了一颗纸星，如果你正好看到了，说明今晚的风把光吹到了你这边。',
+    '刚才那颗划过星海的流星走得太急，把一句“晚安”落在了草坡边，我替它放进信里啦。',
+    '离这里三颗小行星远的地方，有人每天都在给一朵玫瑰点起玻璃罩里的小灯。',
+    '宇宙很大，大到很多星星的光要走几百年才能抵达；可你点开这封信，只需要轻轻一下。',
+    '狐狸说，麦穗在夜里被星光照亮的时候，也会泛起和白日里一样温柔的金色。',
+    '如果你今天走得有点累，就先坐在树下的木椅上吹吹星风吧，什么都不用急着回答。',
+    '我把四十四次日落里最暖的一缕余晖存进了星尘，留给每一个还在认真热爱生活的人。',
+    '抬头看这片星海的时候，别忘了你本身也是某个人抬头时看见的一颗亮星。',
+    '树梢刚飘落了一片金色星瓣，我把它夹在这张信纸里，愿你明天醒来也是好天气。',
+    '在遥远的另一片海岸，也有一只猫正趴在矮墙上听着浪，两个小世界其实一直连在一起。',
+  ];
+  const STAR_SIGNS = [
+    '—— B-612 的守灯人',
+    '—— 路过银河的旅人',
+    '—— 树下看星海的人',
+    '—— 来自另一颗小行星',
+    '—— 等流星落下来的人',
+    '—— 拾起金色星瓣的人',
+  ];
 
   // 瓶子在两张原画里的路线（原图像素）：from 从画面右缘外的海面进来，停在 rest，一直没人理时漂向 away。
   // rest 选在帆船右侧、礁石左侧的开阔水面上；width 是瓶子在原图里的宽度，近处海面上略大于远处的帆船。
@@ -54,10 +86,11 @@
     return i;
   };
 
-  // ---------- 只在前台、海景可见时走的计时器 ----------
+  // ---------- 只在前台、海景可见时走的计时器（海边漂流瓶） ----------
   let inView = false, timer = 0, due = 0, since = 0, next = null;
   const isB612 = () => document.documentElement.dataset.time === 'b612';
   const awake = () => inView && !document.hidden && !isB612();
+  const starAwake = () => inView && !document.hidden && isB612();
 
   function wait(ms, fn) {
     clearTimeout(timer); timer = 0;
@@ -163,16 +196,115 @@
     state = 'idle';
   }
 
-  // ---------- 信纸 ----------
+  // ---------- 信纸（海边漂流瓶 & B-612 星空星信共用） ----------
+  let letterMode = 'sea';
+  function openLetter(mode, content, signature) {
+    letterMode = mode;
+    const isStar = mode === 'star';
+    letter.classList.toggle('is-star-mail', isStar);
+    if (toEl) toEl.textContent = isStar ? '致望向星海的人：' : '致捡到瓶子的人：';
+    text.textContent = content;
+    sign.textContent = signature;
+    letter.classList.remove('is-closing');
+    letter.showModal();
+  }
+
   bottle.addEventListener('click', () => {
     if (state !== 'arriving' && state !== 'floating') return;
     state = state === 'arriving' ? 'reading-arriving' : 'reading';
     stopWaiting(); // 阅读时不计时，瓶子也不会自己漂走
     lastLetter = pick(LETTERS, lastLetter);
-    text.textContent = LETTERS[lastLetter];
-    sign.textContent = SIGNS[pick(SIGNS)];
-    letter.classList.remove('is-closing');
-    letter.showModal();
+    openLetter('sea', LETTERS[lastLetter], SIGNS[pick(SIGNS)]);
+  });
+
+  // ---------- B-612 星空「星信」生命周期 ----------
+  let sTimer = 0, sDue = 0, sSince = 0, sNext = null;
+  let sState = 'idle', sAnim = null, sSpot = null, lastStarLetter = -1;
+
+  function sWait(ms, fn) { clearTimeout(sTimer); sTimer = 0; sDue = ms; sNext = fn; sResume(); }
+  function sResume() {
+    if (!sNext || sTimer || !starAwake()) return;
+    sSince = performance.now();
+    sTimer = setTimeout(() => { sTimer = 0; const fn = sNext; sNext = null; fn(); }, sDue);
+  }
+  function sPause() {
+    if (!sTimer) return;
+    clearTimeout(sTimer); sTimer = 0;
+    sDue = Math.max(0, sDue - (performance.now() - sSince));
+  }
+  function sStop() { clearTimeout(sTimer); sTimer = 0; sNext = null; }
+
+  function measureStar() {
+    const bImg = window.seaTime && window.seaTime.layers && window.seaTime.layers.b612;
+    const ref = bImg && bImg.complete && bImg.naturalWidth ? bImg : img;
+    if (!ref.complete || !ref.naturalWidth) return null;
+    const mobile = ref.currentSrc.includes('mobile');
+    const fw = figure.clientWidth, fh = figure.clientHeight;
+    const iw = ref.naturalWidth, ih = ref.naturalHeight;
+    const s = Math.max(fw / iw, fh / ih);
+    const [px, py] = getComputedStyle(ref).objectPosition.split(' ').map((v) => parseFloat(v) / 100);
+    const ox = (fw - iw * s) * px, oy = (fh - ih * s) * py;
+    const u = mobile ? 0.575 : 0.602, v = mobile ? 0.642 : 0.635;
+    const x = ox + u * iw * s, y = oy + v * ih * s;
+    const size = mobile ? 44 : 48;
+    if (x - size / 2 < fw * 0.06 || x + size / 2 > fw * 0.94 || y < 80 || y > fh * 0.88) return null;
+    return { left: x - size / 2, top: y - size / 2, size, from: [76, -54], away: [-44, -68] };
+  }
+  function placeStar() {
+    sSpot = measureStar();
+    if (!sSpot) return false;
+    Object.assign(starBtn.style, { left: sSpot.left + 'px', top: sSpot.top + 'px', width: sSpot.size + 'px', height: sSpot.size + 'px' });
+    return true;
+  }
+  function sHide() {
+    if (sAnim) { sAnim.cancel(); sAnim = null; }
+    if (document.activeElement === starBtn) starBtn.blur();
+    starBtn.hidden = true;
+    starBtn.style.transform = starBtn.style.opacity = '';
+    sState = 'idle';
+  }
+  function sArrive() {
+    if (!starAwake()) { sWait(1000, sArrive); return; }
+    if (!placeStar()) { sWait(rand(25, 45) * 1000, sArrive); return; }
+    sState = 'arriving';
+    starBtn.removeAttribute('aria-disabled');
+    starBtn.hidden = false;
+    if (reduceMotion.matches) { sSettle(); return; }
+    sAnim = starBtn.animate([
+      { transform: shift(sSpot.from, 0.55), opacity: 0 },
+      { opacity: 1, offset: 0.35 },
+      { transform: shift([0, 0], 1), opacity: 1 },
+    ], { duration: 6400, easing: 'cubic-bezier(.22, .65, .36, 1)' });
+    sAnim.onfinish = () => { sAnim = null; if (sState === 'arriving') sSettle(); };
+  }
+  function sSettle() {
+    sState = 'floating';
+    sWait(rand(70, 105) * 1000, () => sLeave(rand(2.5, 4.5) * MIN));
+  }
+  function sLeave(after, fade = false) {
+    sState = 'leaving';
+    starBtn.setAttribute('aria-disabled', 'true');
+    const done = () => { sHide(); sWait(after, sArrive); };
+    if (reduceMotion.matches || !sSpot) { done(); return; }
+    let start = { transform: shift([0, 0]), opacity: 1 };
+    if (sAnim) {
+      sAnim.commitStyles();
+      sAnim.cancel();
+      start = { transform: starBtn.style.transform, opacity: starBtn.style.opacity || 1 };
+    }
+    sAnim = fade
+      ? starBtn.animate([{ opacity: start.opacity }, { opacity: 0 }], { duration: 1400, easing: 'ease-in-out', fill: 'forwards' })
+      : starBtn.animate([start, { transform: shift(sSpot.away, 0.65), opacity: 0 }], { duration: 5200, easing: 'ease-in', fill: 'forwards' });
+    sAnim.onfinish = done;
+  }
+
+  starBtn.addEventListener('click', () => {
+    if (sState !== 'arriving' && sState !== 'floating') return;
+    sState = sState === 'arriving' ? 'reading-arriving' : 'reading';
+    sStop();
+    lastStarLetter = pick(STAR_LETTERS, lastStarLetter);
+    figure.dispatchEvent(new CustomEvent('b612-chime', { detail: 'star-mail' }));
+    openLetter('star', STAR_LETTERS[lastStarLetter], STAR_SIGNS[pick(STAR_SIGNS)]);
   });
 
   let closing = 0;
@@ -190,7 +322,8 @@
   letter.addEventListener('close', () => {
     clearTimeout(closing); closing = 0;
     letter.classList.remove('is-closing');
-    if (state.startsWith('reading')) leave(rand(5, 8) * MIN, true);
+    if (letterMode === 'sea' && state.startsWith('reading')) leave(rand(5, 8) * MIN, true);
+    if (letterMode === 'star' && sState.startsWith('reading')) sLeave(rand(4, 7) * MIN, true);
   });
 
   // ---------- 前台 / 后台、可见 / 不可见 ----------
@@ -200,10 +333,17 @@
       stopWaiting();
       hide();
       wait(rand(1, 3) * MIN, arrive);
-      return;
+    }
+    if (!isB612() && sState !== 'idle') {
+      if (sState.startsWith('reading') && letter.open) letter.close();
+      sStop();
+      sHide();
+      sWait(rand(35, 70) * 1000, sArrive);
     }
     if (awake()) { resume(); if (anim && anim.playState === 'paused') anim.play(); }
     else { pause(); if (anim && anim.playState === 'running') anim.pause(); }
+    if (starAwake()) { sResume(); if (sAnim && sAnim.playState === 'paused') sAnim.play(); }
+    else { sPause(); if (sAnim && sAnim.playState === 'running') sAnim.pause(); }
   }
   new IntersectionObserver((entries) => {
     inView = entries[entries.length - 1].isIntersecting;
@@ -217,14 +357,19 @@
   const relayout = () => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
-      if (state === 'idle') return;
-      if (anim) anim.finish();
-      // 停靠处被裁掉了就先收起瓶子；正在读信时不动它，等合上信再漂走
-      if (state !== 'idle' && !place() && !state.startsWith('reading')) { stopWaiting(); hide(); wait(rand(1, 2) * MIN, arrive); }
+      if (state !== 'idle') {
+        if (anim) anim.finish();
+        if (state !== 'idle' && !place() && !state.startsWith('reading')) { stopWaiting(); hide(); wait(rand(1, 2) * MIN, arrive); }
+      }
+      if (sState !== 'idle') {
+        if (sAnim) sAnim.finish();
+        if (sState !== 'idle' && !placeStar() && !sState.startsWith('reading')) { sStop(); sHide(); sWait(rand(25, 45) * 1000, sArrive); }
+      }
     });
   };
   window.addEventListener('resize', relayout);
   img.addEventListener('load', relayout);
 
   wait(rand(1, 3) * MIN, arrive);
+  sWait(rand(35, 70) * 1000, sArrive);
 })();
