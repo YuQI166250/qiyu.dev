@@ -1442,6 +1442,32 @@
       line-height: 1.5;
     }
 
+    .alipay-code-box.claimed {
+      margin-bottom: 0;
+      padding: 16px 14px;
+      border-style: solid;
+      border-color: rgba(214, 172, 104, 0.6);
+      background: linear-gradient(180deg, #fffaf0 0%, #fdeed3 100%);
+      -webkit-user-select: auto;
+      user-select: auto;
+    }
+
+    .alipay-code-box.claimed .alipay-code-value {
+      display: block;
+      font-family: var(--serif);
+      font-size: 19px;
+      letter-spacing: 0.04em;
+      color: #a5452f;
+    }
+
+    .alipay-code-box.claimed .claimed-note {
+      display: block;
+      margin-top: 7px;
+      font-size: 13px;
+      line-height: 1.6;
+      color: #8a6d52;
+    }
+
     .copy-status {
       margin-top: 6px;
       font-size: 12.5px;
@@ -2635,6 +2661,9 @@
           revealText: "够买两杯热乎乎的奶茶啦，剩下的自己挑点小甜品",
           alipayCode: "",
           alipayLocked: "",
+          claimedDate: "",
+          claimedText: "这杯奶茶已经领走啦 ♡",
+          claimedNote: "",
           copyButtonText: "点击复制支付宝红包口令",
           codeTipText: "打开支付宝 → 搜索「口令红包」，粘贴上面的口令就能领"
         },
@@ -2720,7 +2749,9 @@
       $("receipt-item-name").textContent = activeTicket.itemName;
       $("receipt-item-spec").textContent = activeTicket.specNote;
       $("reveal-badge").textContent = activeTicket.revealBadge;
-      $("ink-stamp").textContent = activeTicket.revealStamp || "已生效";
+      // 红包领完后的纪念版：填了 claimedDate 就不再显示口令和复制按钮
+      const claimed = Boolean(String(activeTicket.claimedDate || "").trim());
+      $("ink-stamp").textContent = claimed ? "已领取" : activeTicket.revealStamp || "已生效";
       $("reveal-amount").textContent = activeTicket.amount || "52.0";
       $("reveal-text").textContent = activeTicket.revealText;
       $("alipay-code-value").textContent = activeAlipayCode || "红包还在路上，晚一点再来看看~";
@@ -2728,9 +2759,21 @@
       $("copy-tip-text").textContent = activeTicket.codeTipText || "打开支付宝 → 搜索「口令红包」，粘贴上面的口令就能领";
       $("footer-note").textContent = activeCfg.footerNote;
       // 口令还没填好时，不显示复制按钮和领取说明
-      if (!needsPasscode && !activeAlipayCode) {
+      if (claimed || (!needsPasscode && !activeAlipayCode)) {
         $("copy-btn").style.display = "none";
         $("copy-tip-text").style.display = "none";
+      }
+      if (claimed) {
+        const box = $("alipay-code-box");
+        box.classList.add("claimed");
+        box.querySelector(".alipay-code-label").textContent = activeTicket.claimedDate;
+        $("alipay-code-value").textContent = activeTicket.claimedText;
+        const note = document.createElement("span");
+        note.className = "claimed-note";
+        note.textContent = activeTicket.claimedNote;
+        box.appendChild(note);
+        $("copy-status").style.display = "none";
+        $("jump-gift-btn").textContent = "已经拆过啦 · 看看那杯奶茶";
       }
 
       if (activeCfg.startDate) {
@@ -3842,7 +3885,7 @@
             return;
           }
           unlocking = false;
-          $("alipay-code-value").textContent = activeAlipayCode;
+          if (!claimed) $("alipay-code-value").textContent = activeAlipayCode;
           rememberGift({});
           input.blur();
         }

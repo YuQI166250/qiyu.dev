@@ -53,6 +53,13 @@ window.GIFT_CONFIG = {
     //   运行 node scripts/lock-gift-code.mjs，输入暗号和口令，会自动填好 alipayLocked。
     alipayCode: "",
     alipayLocked: "v1.H3w9gfNOwsPAquzeoUON5vHkfyn1az2JDl7cC8e+YOI2HSsAiZTtM0X7ET9JmC2NyrHjTA==",
+
+    // 红包领完后的纪念版：填了 claimedDate 就不再显示口令和复制按钮，换成下面这几句
+    // 想恢复成可以领的样子（比如换了新口令），把 claimedDate 留空 ""
+    claimedDate: "2026.12.24 · 平安夜",
+    claimedText: "这杯奶茶已经领走啦 ♡",
+    claimedNote: "要趁热喝，喝完记得开心一点",
+
     copyButtonText: "点击复制支付宝红包口令",
     codeTipText: "打开支付宝 → 搜索「口令红包」，粘贴上面的口令就能领"
   },
@@ -61,8 +68,8 @@ window.GIFT_CONFIG = {
   footerNote: "圣诞快乐，今天也开心一点。",
 
   // 结尾彩蛋：刮开奖券后，红包券下面会出现这个按钮，点开会下一场金色的雪并浮出下面这段话
-  // 她复制口令、去支付宝领完再回来时，雪也会自动落一次
+  // 她复制口令、去支付宝领完再回来时，雪也会自动落一次（纪念版没有复制按钮，点按钮看）
   // 用 \n 换行；不想要彩蛋就把 endingMessage 留空 ""
-  endingButton: "❄ 先别急着走，还有最后一场雪",
+  endingButton: "❄ 看看最后那场雪",
   endingMessage: "谢谢你一直拆到了这里。\n愿这个冬天，\n你手里有热饮，抬头有星光，\n每一天都比昨天更开心一点。"
 };
