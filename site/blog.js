@@ -477,4 +477,26 @@
       footerSea.classList.toggle('is-offscreen', !entries[entries.length - 1].isIntersecting);
     }, { rootMargin: '120px 0px' }).observe(footerSea);
   }
+
+  // ---------- 秘密小船：海边模式下连点页脚帆船 5 下，驶向无人岛（在岛上再连点 5 下返回首页） ----------
+  const boat = document.querySelector('.decor-boat');
+  if (boat) {
+    let taps = 0;
+    let resetTimer = 0;
+    let nudgeTimer = 0;
+    boat.addEventListener('click', () => {
+      if (document.documentElement.dataset.time === 'b612') return;
+      taps += 1;
+      clearTimeout(resetTimer);
+      clearTimeout(nudgeTimer);
+      boat.classList.add('is-nudged');
+      nudgeTimer = setTimeout(() => boat.classList.remove('is-nudged'), 240);
+      if (taps >= 5) {
+        taps = 0;
+        location.href = location.pathname.startsWith('/island') ? '/' : '/island/';
+        return;
+      }
+      resetTimer = setTimeout(() => { taps = 0; }, 2600);
+    });
+  }
 })();

@@ -350,17 +350,19 @@ figure { margin: 0; }
 .tone-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 
 /* 页脚：两层半透明水彩浪向下淡回米白纸面，没有整块纯色；文字直接落在纸面上 */
-.site-footer { position: relative; margin-top: 0; }
+.site-footer { position: relative; z-index: 3; margin-top: 0; pointer-events: none; }
 .footer-sea { position: relative; overflow: hidden; height: 160px; margin-top: -96px; padding-top: 60px; pointer-events: none; }
 .footer-wave { position: absolute; top: 60px; left: 0; width: 200%; height: calc(100% - 60px); overflow: visible; }
 #wave-back stop:first-child { stop-color: var(--wave-back); }
 #wave-front stop:first-child { stop-color: var(--wave-front); }
 /* 帆船停在前层浪的浪峰（左 12% 一带，约在浪区顶部 24px 处），船底被前层浪没过一点 */
-.decor-boat { left: 11%; bottom: 58px; width: 56px; transform-origin: 50% 90%; animation: bob 6s ease-in-out infinite, boat-drift 34s ease-in-out infinite alternate; transition: filter var(--time-fade) ease-in-out; }
+.decor-boat { left: 11%; bottom: 58px; width: 56px; transform-origin: 50% 90%; animation: bob 6s ease-in-out infinite, boat-drift 34s ease-in-out infinite alternate; transition: filter var(--time-fade) ease-in-out; pointer-events: auto; cursor: default; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.decor-boat.is-nudged { filter: brightness(1.12) drop-shadow(0 0 8px rgb(255 244 205 / .78)); }
 :root[data-time="night"] .decor-boat { filter: brightness(.8) saturate(.7); }
+:root[data-time="night"] .decor-boat.is-nudged { filter: brightness(1.05) saturate(.9) drop-shadow(0 0 10px rgb(200 220 255 / .75)); }
 .footer-inner {
   display: flex; align-items: center; justify-content: space-between; gap: 8px 24px; flex-wrap: wrap;
-  padding: 0 0 92px; font-size: 14px;
+  padding: 0 0 92px; font-size: 14px; pointer-events: auto;
 }
 .footer-inner p { margin: 0; }
 @keyframes bob {

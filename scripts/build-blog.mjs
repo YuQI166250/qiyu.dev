@@ -25,9 +25,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { highlight } from './highlight.mjs';
-import { tex2mathml } from './tex2mathml.mjs';
-import { imageSize } from './image-size.mjs';
+import { esc, stripTags, anchor, frontMatter, markdown, wordCount, renderImg } from './markdown.mjs';
 import { EXTRA_TOOLS } from './tools-pages.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -108,142 +106,10 @@ const TOOLS = [
   ...EXTRA_TOOLS,
 ];
 
-// ---------- 小工具 ----------
-const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const stripTags = (html) => html.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
-const anchor = (prefix, name) => `${prefix}-${String(name).trim().replace(/\s+/g, '-')}`;
-const CJK = /[　-ヿ㐀-鿿＀-￯]/;
-
-function frontMatter(src) {
-  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(src);
-  if (!m) return { meta: {}, body: src };
-  const meta = {};
-  for (const line of m[1].split(/\r?\n/)) {
-    const kv = /^([\w-]+):\s*(.*)$/.exec(line.trim());
-    if (!kv) continue;
-    let value = kv[2].trim();
-    if (/^\[.*\]$/.test(value)) value = value.slice(1, -1).split(',').map((v) => v.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
-    else value = value.replace(/^["']|["']$/g, '');
-    if (value === 'true') value = true;
-    if (value === 'false') value = false;
-    meta[kv[1]] = value;
-  }
-  return { meta, body: src.slice(m[0].length) };
-}
-
-// ---------- Markdown（够写博客的一小部分语法） ----------
-// 段落、标题（# 和 ## 都是二级标题）、引用、有序/无序列表、代码块、表格、分隔线、单独一行的图片（带说明文字），
-// 行内：`代码`、**粗体**、*斜体*、~~删除线~~、[链接](网址)、![图片](网址)、$公式$、行尾两个空格换行。
-// 图片：滚到附近才加载、在后台解码；站内的图片读出宽高写上，下载完之前就留好位置，排版不会跳
-const img = (src, alt) => {
-  const size = src.startsWith('/') && !src.startsWith('//') ? imageSize(path.join(SITE, decodeURI(src))) : null;
-  return `<img src="${src}" alt="${alt}"${size ? ` width="${size.width}" height="${size.height}"` : ''} loading="lazy" decoding="async">`;
-};
-// 公式：$…$ 行内、单独成段的 $$…$$ 居中显示，生成时转成 MathML（scripts/tex2mathml.mjs）；写错了就原样显示源码
-const mathHtml = (tex, display) => {
-  try {
-    return tex2mathml(tex.trim(), display);
-  } catch (err) {
-    console.warn(`公式没能转换（${err.message}），按原样显示：${tex}`);
-    return `<code class="math-raw">${esc(display ? `$$${tex}$$` : `$${tex}$`)}</code>`;
-  }
-};
-// $ 后紧跟非空白、结尾 $ 前也不是空白、后面不接数字，才算公式（「花了 $5 和 $10」不会被误认）
-const INLINE_MATH = /(?<![\\$\w])\$(?=\S)([^$\n]*?[^\s\\])\$(?![\w$])/g;
-function inline(text) {
-  const codes = [];
-  let s = text.replace(/`([^`]+)`/g, (_, c) => `\u0000${codes.push(`<code>${esc(c)}</code>`) - 1}\u0000`);
-  s = s.replace(INLINE_MATH, (_, tex) => `\u0000${codes.push(mathHtml(tex, false)) - 1}\u0000`);
-  s = esc(s);
-  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, src) => img(src, alt));
-  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, href) =>
-    /^https?:/.test(href) ? `<a href="${href}" target="_blank" rel="noopener">${label}</a>` : `<a href="${href}">${label}</a>`);
-  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>').replace(/~~([^~]+)~~/g, '<del>$1</del>');
-  s = s.replace(/ {2,}\n/g, '<br>\n');
-  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => codes[i]);
-}
-
-// 中文行之间直接相连，英文行之间补一个空格
-const joinLines = (lines) => lines.reduce((acc, line) => !acc ? line : acc + (CJK.test(acc.at(-1)) || CJK.test(line[0]) ? '' : ' ') + line, '');
-
-function markdown(src) {
-  const lines = src.replace(/\r\n?/g, '\n').split('\n');
-  const out = [], toc = [], used = new Set();
-  let i = 0;
-  const heading = (level, text) => {
-    const html = inline(text);
-    let id = stripTags(html).trim().toLowerCase().replace(/[\s/?#&'"<>]+/g, '-').replace(/^-|-$/g, '') || 'section';
-    for (let n = 2; used.has(id); n++) id = id.replace(/-\d+$/, '') + '-' + n;
-    used.add(id);
-    if (level <= 3) toc.push({ level, id, text: stripTags(html) });
-    out.push(`<h${level} id="${id}">${html}</h${level}>`);
-  };
-  const isBlockStart = (l) => /^(```|\$\$|#{1,4}\s|>|\s*([-*+]|\d+\.)\s|\|)/.test(l) || /^(-{3,}|\*{3,})\s*$/.test(l) || /^<!--.*-->\s*$/.test(l);
-
-  while (i < lines.length) {
-    const line = lines[i];
-    if (!line.trim()) { i++; continue; }
-    if (/^<!--.*-->\s*$/.test(line)) { i++; continue; } // <!-- more --> 等注释
-    let m;
-    if ((m = /^```\s*([\w+-]*)/.exec(line))) {
-      const body = [];
-      for (i++; i < lines.length && !/^```\s*$/.test(lines[i]); i++) body.push(lines[i]);
-      i++;
-      // 按语法上色（scripts/highlight.mjs）；每行是块级元素，不再另加换行
-      out.push(`<pre${m[1] ? ` data-lang="${esc(m[1])}"` : ''}><code>${highlight(body.join('\n'), m[1]).map((l) => `<span class="line">${l}</span>`).join('')}</code></pre>`);
-      continue;
-    }
-    if (/^\$\$/.test(line)) { // 单独成段的公式：$$ … $$ 可以写在一行，也可以跨好几行
-      const body = [line.replace(/^\$\$/, '')];
-      while (!/\$\$\s*$/.test(body.at(-1)) && i + 1 < lines.length) body.push(lines[++i]);
-      i++;
-      out.push(`<div class="math-block">${mathHtml(body.join('\n').replace(/\$\$\s*$/, ''), true)}</div>`);
-      continue;
-    }
-    if ((m = /^(#{1,4})\s+(.*?)\s*#*$/.exec(line))) { heading(Math.max(2, m[1].length), m[2]); i++; continue; }
-    if (/^(-{3,}|\*{3,})\s*$/.test(line)) { out.push('<hr>'); i++; continue; }
-    if (/^>/.test(line)) {
-      const body = [];
-      for (; i < lines.length && /^>/.test(lines[i]); i++) body.push(lines[i].replace(/^>\s?/, ''));
-      out.push(`<blockquote>${markdown(body.join('\n')).html}</blockquote>`);
-      continue;
-    }
-    if ((m = /^\s*([-*+]|\d+\.)\s+/.exec(line))) {
-      const ordered = /\d/.test(m[1]);
-      const items = [];
-      while (i < lines.length) {
-        const item = /^\s*([-*+]|\d+\.)\s+(.*)$/.exec(lines[i]);
-        if (item && /\d/.test(item[1]) === ordered) { items.push([item[2]]); i++; continue; }
-        if (items.length && /^\s{2,}\S/.test(lines[i])) { items.at(-1).push(lines[i].trim()); i++; continue; }
-        break;
-      }
-      const tag = ordered ? 'ol' : 'ul';
-      out.push(`<${tag}>${items.map((it) => `<li>${inline(joinLines(it))}</li>`).join('')}</${tag}>`);
-      continue;
-    }
-    if (/^\|/.test(line) && i + 1 < lines.length && /^\|?\s*:?-{2,}/.test(lines[i + 1])) {
-      const cells = (l) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
-      const head = cells(line);
-      const aligns = cells(lines[i + 1]).map((c) => (c.endsWith(':') ? (c.startsWith(':') ? 'center' : 'right') : ''));
-      const rows = [];
-      for (i += 2; i < lines.length && /^\|/.test(lines[i]); i++) rows.push(cells(lines[i]));
-      const td = (tag, c, k) => `<${tag}${aligns[k] ? ` style="text-align:${aligns[k]}"` : ''}>${inline(c)}</${tag}>`;
-      out.push(`<div class="table-wrap"><table><thead><tr>${head.map((c, k) => td('th', c, k)).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, k) => td('td', c, k)).join('')}</tr>`).join('')}</tbody></table></div>`);
-      continue;
-    }
-    if ((m = /^!\[([^\]]*)\]\(([^)\s]+)\)\s*$/.exec(line))) {
-      out.push(`<figure>${img(m[2], esc(m[1]))}${m[1] ? `<figcaption>${esc(m[1])}</figcaption>` : ''}</figure>`);
-      i++; continue;
-    }
-    const para = [];
-    for (; i < lines.length && lines[i].trim() && (!para.length || !isBlockStart(lines[i])); i++) para.push(lines[i].replace(/^\s+/, ''));
-    out.push(`<p>${inline(joinLines(para))}</p>`);
-  }
-  return { html: out.join('\n'), toc };
-}
+// ---------- 图片（其余 Markdown 解析见 scripts/markdown.mjs） ----------
+const img = (src, alt) => renderImg(src, alt, { siteDir: SITE });
 
 // ---------- 读文章 ----------
-const wordCount = (text) => (text.match(/[\u3400-\u9fff]/g) || []).length + (text.match(/[A-Za-z0-9_]+(?:['.-][A-Za-z0-9_]+)*/g) || []).length;
 async function loadPosts() {
   const dir = path.join(CONTENT, 'posts');
   const files = (await readdir(dir).catch(() => [])).filter((f) => f.endsWith('.md'));
@@ -254,9 +120,9 @@ async function loadPosts() {
     const slug = file.replace(/\.md$/, '');
     if (!/^[\w-]+$/.test(slug)) throw new Error(`文件名只用英文字母、数字和 - _：${file}`);
     if (!meta.title || !/^\d{4}-\d{2}-\d{2}$/.test(meta.date || '')) throw new Error(`${file} 缺少 title 或 date（格式 2026-11-14）`);
-    const { html, toc } = markdown(body);
+    const { html, toc } = markdown(body, { siteDir: SITE });
     const more = body.indexOf('<!-- more -->');
-    const lead = more > 0 ? stripTags(markdown(body.slice(0, more)).html) : stripTags(html.split('\n').find((l) => l.startsWith('<p>')) || '');
+    const lead = more > 0 ? stripTags(markdown(body.slice(0, more), { siteDir: SITE }).html) : stripTags(html.split('\n').find((l) => l.startsWith('<p>')) || '');
     posts.push({
       slug, url: `/posts/${slug}/`, title: meta.title, date: meta.date,
       category: meta.category || '未分类', tags: Array.isArray(meta.tags) ? meta.tags : meta.tags ? [meta.tags] : [],
@@ -358,7 +224,7 @@ function shellFrom(index) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fbf7ec">
   <meta name="description" content="${esc(description)}">${noindex ? `
-  <meta name="robots" content="noindex">` : ''}
+  <meta name="robots" content="noindex, nofollow">` : ''}
   <title>${esc(title)}</title>${share ? shareTags({ description, ...share }) : ''}
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
@@ -713,11 +579,62 @@ if (about) {
     main: `<article class="page-card post">
   <header class="post-header"><h1 class="post-title">${esc(meta.title || '关于')}</h1></header>
   <div class="prose">
-${markdown(body).html}
+${markdown(body, { siteDir: SITE }).html}
   </div>
 </article>`,
   }));
 }
+
+// 无人岛（加密私密空间：不进 GENERATED、不进导航/搜索/RSS/站点地图；vault.json 由 scripts/build-island.mjs 单独生成）
+await write('island/index.html', page({
+  title: `无人岛 · ${TAB_NAME}`,
+  description: '乘着海边的小船驶离海岸，这里是一座只留给自己的无人岛。',
+  nav: '',
+  side: '',
+  fullWidth: true,
+  bodyClass: 'is-island',
+  extraCss: '/island.css',
+  extraJs: '/island.js',
+  noindex: true,
+  main: `<div class="island-shell" id="island-shell">
+  <section class="page-card island-gate" id="island-gate" aria-labelledby="island-gate-title">
+    <span class="island-lock-icon" aria-hidden="true">
+      <svg viewBox="0 0 48 48">
+        <path d="M24 10v20" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+        <path d="M24 11l11 15H24Z" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M12 31h24l-3.6 6H15.6Z" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M9 40c3.2-2.1 6.4-2.1 9.6 0 3.2 2.1 6.4 2.1 9.6 0 3.2-2.1 6.4-2.1 9.6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </span>
+    <h1 class="page-title island-gate-title" id="island-gate-title">无人岛</h1>
+    <p class="island-gate-sub">乘着海边的小船来到这里。只有带着钥匙的人，才能登岛看见留给自己的文字。</p>
+
+    <form class="island-form" id="island-form" novalidate>
+      <label class="sr-only" for="island-pass">登岛钥匙</label>
+      <div class="island-pass-wrap">
+        <input id="island-pass" class="island-input" type="password" autocomplete="current-password" placeholder="输入登岛钥匙…" required>
+        <button type="button" class="island-eye" id="island-eye" aria-label="显示或隐藏钥匙" aria-pressed="false">
+          <svg viewBox="0 0 20 20" aria-hidden="true" class="eye-open"><path d="M2.5 10S5.5 4.8 10 4.8 17.5 10 17.5 10 14.5 15.2 10 15.2 2.5 10 2.5 10Z"/><circle cx="10" cy="10" r="2.2"/></svg>
+          <svg viewBox="0 0 20 20" aria-hidden="true" class="eye-off"><path d="M3 3l14 14M8.3 8.3a2.3 2.3 0 0 0 3.4 3.4M6.3 6.3C4.2 7.6 2.5 10 2.5 10s3 5.2 7.5 5.2c1.4 0 2.7-.4 3.8-1M10 4.8c4.5 0 7.5 5.2 7.5 5.2a13.4 13.4 0 0 1-2.1 2.7"/></svg>
+        </button>
+      </div>
+      <label class="island-remember">
+        <input type="checkbox" id="island-remember">
+        <span>在这台设备记住钥匙（仅保存在本机浏览器）</span>
+      </label>
+      <button type="submit" class="island-btn island-btn-primary" id="island-open-btn">登岛看看</button>
+      <p class="island-msg" id="island-msg" role="status" aria-live="polite"></p>
+    </form>
+
+    <div class="island-empty" id="island-empty" hidden>
+      <p>岛上还没有打包好的内容。</p>
+      <p class="island-empty-hint">在本机运行 <code>node scripts/build-island.mjs</code> 加密你的私密文章后再发布即可。</p>
+    </div>
+  </section>
+
+  <div class="island-app" id="island-app" hidden></div>
+</div>`,
+}));
 
 // 404：GitHub Pages 找不到页面时显示
 await write('404.html', page({
