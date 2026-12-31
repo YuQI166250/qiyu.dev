@@ -358,9 +358,11 @@
   if (hero) {
     const bar = document.createElement('div');
     bar.className = 'float-bar';
-    const zhTitle = document.documentElement.dataset.time === 'b612' ? '的星空小世界' : '的海边小世界';
+    const isB612Page = document.body.classList.contains('is-b612');
+    const homeHref = isB612Page ? '/b612/' : '/';
+    const zhTitle = isB612Page ? '的星空小世界' : '的海边小世界';
     bar.innerHTML = `<div class="float-bar-inner shell">
-      <a class="float-bar-home" href="/">QIYU<span>${zhTitle}</span></a>
+      <a class="float-bar-home" href="${homeHref}">QIYU<span>${zhTitle}</span></a>
       <nav class="float-bar-nav" aria-label="顶栏导航"></nav>
     </div>
     <div class="float-bar-progress" aria-hidden="true"></div>`;
@@ -385,24 +387,29 @@
       bar.querySelector('.float-bar-nav').after(barSearch);
       bindSearch(barSearch);
     }
-    // 顶栏右侧：滚下来看文章时也能随手切换昼夜或退出 B-612（直接复用页头时间开关，状态完全同步）
+    // 顶栏右侧：海边页面可随手切换昼夜；B-612 独立页放一个一键回海边的链接
     const timeSwitch = document.querySelector('.time-switch');
-    if (timeSwitch) {
+    if (isB612Page) {
+      const worldLink = document.createElement('a');
+      worldLink.className = 'float-bar-theme float-bar-world';
+      worldLink.href = '/';
+      worldLink.title = '回到海边小世界';
+      worldLink.setAttribute('aria-label', '回到海边小世界');
+      worldLink.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 11.5c1.8-1.6 3.6-1.6 5.4 0s3.6 1.6 5.4 0 3.6-1.6 4.2-.8M2.5 15c1.8-1.6 3.6-1.6 5.4 0s3.6 1.6 5.4 0 3.6-1.6 4.2-.8"/><circle cx="10" cy="6.2" r="2.6"/></svg>';
+      bar.querySelector('.float-bar-inner').appendChild(worldLink);
+    } else if (timeSwitch) {
       const themeBtn = document.createElement('button');
       themeBtn.type = 'button';
       themeBtn.className = 'float-bar-theme';
       const ICONS = {
         toNight: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M14.8 12.6A6 6 0 0 1 7.4 5.2a6 6 0 1 0 7.4 7.4Z"/><path d="M14.6 3.4v2.2M13.5 4.5h2.2"/></svg>',
         toDay: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.4"/><path d="M10 2.6v1.8M10 15.6v1.8M2.6 10h1.8M15.6 10h1.8M4.8 4.8l1.2 1.2M14 14l1.2 1.2M4.8 15.2 6 14M14 6l1.2-1.2"/></svg>',
-        toSeaside: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.6"/><ellipse cx="10" cy="10" rx="8.2" ry="2.6" transform="rotate(-24 10 10)"/><path d="M15.4 3.4v1.8M14.5 4.3h1.8"/></svg>',
       };
       const syncThemeBtn = () => {
         const t = document.documentElement.dataset.time || 'day';
-        const cfg = t === 'b612'
-          ? { icon: ICONS.toSeaside, label: '回到海边小世界', target: 'b612' }
-          : t === 'night'
-            ? { icon: ICONS.toDay, label: '切换到白天模式', target: 'day' }
-            : { icon: ICONS.toNight, label: '切换到夜晚模式', target: 'night' };
+        const cfg = t === 'night'
+          ? { icon: ICONS.toDay, label: '切换到白天模式', target: 'day' }
+          : { icon: ICONS.toNight, label: '切换到夜晚模式', target: 'night' };
         themeBtn.innerHTML = cfg.icon;
         themeBtn.title = cfg.label;
         themeBtn.setAttribute('aria-label', cfg.label);

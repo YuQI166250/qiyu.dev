@@ -41,6 +41,7 @@ def collect():
         for _, inner in TAG_RE.findall(text) + CLASS_RE.findall(text):
             chars.update(html.unescape(re.sub(r'<[^>]+>', '', inner)))
     chars.update('QIYU的海边小世界星空小世界保持热爱奔赴星海')  # 顶栏与 B-612 模式切换后的标题用字写在 JS 里
+    chars.update('成就最多精选殿堂最稀有星光玩过的游戏星图暂时没有连通这里还很安静最近游玩近期在玩本命星辰偏好分析画像游戏方向雷达时长榜年度星轨常玩标签专属星格档案游戏星系宇宙出没星盘生物钟漫游者白日种田深夜传火一边屠神旅人慢节奏治愈收藏家自由玩家')  # B-612 Steam 展馆动态标题
     return ''.join(sorted(c for c in chars if not c.isspace() or c == ' '))
 
 

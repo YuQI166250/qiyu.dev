@@ -585,6 +585,116 @@ ${markdown(body, { siteDir: SITE }).html}
   }));
 }
 
+// B-612 星空小世界（独立空间：不进 GENERATED，以免清空 site/b612/steam-data.json）
+const b612Footer = (() => {
+  const m = /<footer class="site-footer"[\s\S]*?<\/footer>/.exec(index);
+  return m
+    ? m[0]
+        .replace(/(src|srcset)="assets\//g, '$1="/assets/')
+        .replace(/, assets\//g, ', /assets/')
+        .replace('QIYU的海边小世界', 'QIYU的星空小世界')
+    : '';
+})();
+const b612Masthead = `<div class="masthead">
+        <h1 class="masthead-title" id="intro-title"><span class="title-en">QIYU</span><span class="title-zh">的星空小世界</span></h1>
+        <p class="lead">保持热爱，奔赴星海。</p>
+        <nav class="site-nav" aria-label="星空导航">
+          <a href="#b612-overview"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><circle cx="10" cy="10" r="2.2"/></svg>总览</a>
+          <a href="#b612-galaxy"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2"/><circle cx="4.5" cy="6.2" r="1.3"/><circle cx="15.4" cy="6.8" r="1.4"/><circle cx="14" cy="15" r="1.2"/><path d="M5.7 7l3 2.1M11.7 9.3l2.6-1.9M11.1 11.6l2.1 2.4"/></svg>游戏星系</a>
+          <a href="#b612-insights"><svg viewBox="0 0 20 20" aria-hidden="true"><polygon points="10,2.4 16.6,6.2 16.6,13.8 10,17.6 3.4,13.8 3.4,6.2"/></svg>偏好分析</a>
+          <a href="#b612-recent"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="M10 6.2V10l2.6 1.7"/></svg>最近游玩</a>
+          <a href="#b612-hall"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.6l2.3 4.7 5.2.8-3.8 3.6.9 5.2-4.6-2.4-4.6 2.4.9-5.2-3.8-3.6 5.2-.8Z"/></svg>成就殿堂</a>
+          <a href="#b612-games"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.6" y="5.6" width="14.8" height="9.4" rx="3"/><path d="M6.4 8.6v3.4M4.7 10.3h3.4M12.4 9.5h.01M14.4 11.1h.01"/></svg>玩过的游戏</a>
+        </nav>
+      </div>`;
+await write('b612/index.html', `<!doctype html>
+<html lang="zh-CN" data-time="b612">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c1226">
+  <meta name="description" content="QIYU的星空小世界（B-612）：收藏玩过的 Steam 游戏、全成就殿堂与最稀有星光成就。">
+  <title>QIYU的星空小世界 · B-612</title>${shareTags({ path: '/b612/', title: 'QIYU的星空小世界 · B-612', description: '收藏玩过的 Steam 游戏、全成就殿堂与最稀有星光成就。' })}
+  <link rel="icon" href="/b612-favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="stylesheet" href="${assetUrl('/styles.css')}">
+  <link rel="stylesheet" href="${assetUrl('/b612.css')}">
+  <link rel="preload" href="/assets/fonts/title-font.woff" as="font" type="font/woff" crossorigin>
+  <link rel="preload" as="image" media="(min-width: 641px) and (min-aspect-ratio: 3/4)" imagesrcset="/assets/hero/hero-b612-desktop-1200.webp 1200w, /assets/hero/hero-b612-desktop.webp 1776w, /assets/hero/hero-b612-desktop-2x.webp 2688w" imagesizes="(max-width: 640px) 100vw, 1776px" fetchpriority="high">
+  <link rel="preload" as="image" media="(max-width: 640px), (max-aspect-ratio: 3/4)" imagesrcset="/assets/hero/hero-b612-mobile.webp 864w, /assets/hero/hero-b612-mobile-2x.webp 1728w" imagesizes="170vw" fetchpriority="high">
+  <link rel="alternate" type="application/rss+xml" title="${SITE_NAME}" href="/feed.xml">
+  <script src="${assetUrl('/b612.js')}" defer></script>
+  <script src="${assetUrl('/ambience.js')}" defer></script>
+  <script src="${assetUrl('/bottle.js')}" defer></script>
+  <script src="${assetUrl('/blog.js')}" defer></script>
+  <script src="${assetUrl('/b612-steam.js')}" defer></script>
+</head>
+<body class="is-b612">
+  <a class="skip-link" href="#main">跳到正文</a>
+
+  <header class="site-header shell">
+    <a class="wordmark" href="/b612/" aria-label="qiyu.dev · B-612 星空小世界">qiyu<span>.dev</span></a>
+    <div class="header-tools">
+      <a class="world-back-link" href="/" aria-label="回到海边小世界">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 11.5c1.8-1.6 3.6-1.6 5.4 0s3.6 1.6 5.4 0 3.6-1.6 4.2-.8M2.5 15c1.8-1.6 3.6-1.6 5.4 0s3.6 1.6 5.4 0 3.6-1.6 4.2-.8"/><circle cx="10" cy="6.2" r="2.6"/></svg>
+        <span>回到海边<span class="world-back-full">小世界</span></span>
+      </a>
+      <div class="sound-dock">
+        <button class="sound-toggle" type="button" aria-pressed="false" hidden>
+          <span class="sound-play" aria-hidden="true"><svg viewBox="0 0 20 20"><path class="sound-icon-play" d="M7.2 5.4v9.2l7.4-4.6Z"/><path class="sound-icon-pause" d="M6.6 5.4h2.4v9.2H6.6ZM11 5.4h2.4v9.2H11Z"/></svg></span>
+          <span class="sound-track">
+            <span class="sound-label">听听星空</span>
+            <span class="sound-now" aria-hidden="true"><span class="sound-now-text"></span></span>
+          </span>
+          <span class="sound-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+        </button>
+        <button class="sound-stash" type="button" aria-expanded="true" aria-label="把「听听星空」收到边上" title="收到边上" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.4 5.2 7.6 10l4.8 4.8"/></svg><span class="sound-stash-eq" aria-hidden="true"><i></i><i></i><i></i></span></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="intro hero" aria-labelledby="intro-title">
+      ${b612Masthead}
+      <figure class="panorama is-full" id="b612-scene">
+        <picture>
+          <source media="(max-width: 640px), (max-aspect-ratio: 3/4)" srcset="/assets/hero/hero-b612-mobile.webp 864w, /assets/hero/hero-b612-mobile-2x.webp 1728w" sizes="170vw" width="864" height="1152">
+          <img src="/assets/hero/hero-b612-desktop.webp"
+               srcset="/assets/hero/hero-b612-desktop-1200.webp 1200w, /assets/hero/hero-b612-desktop.webp 1776w, /assets/hero/hero-b612-desktop-2x.webp 2688w"
+               sizes="(max-width: 640px) 100vw, 1776px"
+               width="1776" height="999" fetchpriority="high"
+               alt="浪漫深空星象台插画：刻着微光金色星盘纹路的石台上，木质黄铜观星椅搭着向左飘动的金黄围巾，全息玻璃罩里盛开着散发星尘的红玫瑰；小狐狸坐在悬崖边仰望斜贯夜空的绚丽银河、虹彩大彗星、银蓝星环行星与远方浮空小岛上的守望灯塔。">
+        </picture>
+        <p class="cat-says" role="status" aria-live="polite"></p>
+      </figure>
+      <a class="scroll-cue" href="#b612-vault" aria-label="往下看 Steam 游戏与成就">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </a>
+    </section>
+
+    <section class="b612-main shell" aria-label="Steam 游戏与成就馆">
+      <div class="b612-vault" id="b612-vault"></div>
+    </section>
+  </main>
+
+  ${b612Footer}
+
+  <dialog class="b612-modal" id="b612-modal" aria-labelledby="b612-modal-title"></dialog>
+  <dialog class="bottle-letter is-star-mail" aria-labelledby="letter-to" aria-describedby="letter-text">
+    <div class="letter-paper">
+      <button class="letter-close" type="button" aria-label="合上信纸">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg>
+      </button>
+      <p class="letter-to" id="letter-to">致望向星海的人：</p>
+      <p class="letter-text" id="letter-text"></p>
+      <p class="letter-sign"></p>
+    </div>
+  </dialog>
+</body>
+</html>
+`);
+
 // 无人岛（加密私密空间：不进 GENERATED、不进导航/搜索/RSS/站点地图；vault.json 由 scripts/build-island.mjs 单独生成）
 await write('island/index.html', page({
   title: `无人岛 · ${TAB_NAME}`,
@@ -661,8 +771,19 @@ for (const t of EXTRA_TOOLS) {
   }));
 }
 
-// 站内搜索索引（包含文章与小工具）
+const latest = posts.reduce((d, p) => ((p.updated || p.date) > d ? p.updated || p.date : d), '');
+
+// 站内搜索索引（包含文章、小工具与 B-612 星空收藏馆）
 await write('search.json', JSON.stringify([
+  {
+    title: 'QIYU的星空小世界 · B-612',
+    url: '/b612/',
+    date: latest,
+    category: 'B-612',
+    tags: ['Steam', '游戏', '成就', '星空'],
+    summary: 'QIYU的独立星空小世界：收藏玩过的 Steam 游戏、全成就殿堂与最稀有星光成就。',
+    text: 'B-612 星空小世界 Steam 游戏 成就 全成就 稀有成就 游玩时长 游戏库',
+  },
   ...TOOLS.map((t) => ({
     title: t.title, url: t.url, date: t.date, category: '小工具', tags: t.tags, summary: t.summary, text: t.summary,
   })),
@@ -701,7 +822,6 @@ ${posts.slice(0, 20).map((p) => `  <item>
 `);
 
 // 站点地图和 robots.txt：告诉搜索引擎有哪些页面（404 不放进去）
-const latest = posts.reduce((d, p) => ((p.updated || p.date) > d ? p.updated || p.date : d), '');
 const sitemapUrls = [
   { loc: '/', lastmod: latest },
   ...posts.map((p) => ({ loc: p.url, lastmod: p.updated || p.date })),
@@ -710,6 +830,7 @@ const sitemapUrls = [
   { loc: '/tags/', lastmod: latest },
   { loc: '/tools/', lastmod: TOOLS.map((t) => t.date).sort().pop() || latest },
   ...TOOLS.map((t) => ({ loc: t.url, lastmod: t.date })),
+  { loc: '/b612/', lastmod: latest },
   { loc: '/about/' },
 ];
 await write('sitemap.xml', `<?xml version="1.0" encoding="utf-8"?>

@@ -138,7 +138,20 @@ figure { margin: 0; }
 }
 .time-switch [data-mode="auto"] svg { width: 18px; height: 18px; }
 .time-switch [data-mode="auto"][aria-pressed="true"] { color: var(--ink); background: rgb(214 236 247 / .6); }
-/* B-612 小行星按钮：与海边时间隔一道极淡的竖线，在星空里亮起一点暖金星光 */
+/* 前往 B-612 星空小世界的小行星入口链接：与海边时间隔一道极淡的竖线 */
+.time-switch .world-link {
+  position: relative; display: grid; place-items: center; width: 40px; height: 40px; margin-left: 7px; padding: 0;
+  border-radius: 50%; color: var(--muted); opacity: .78; text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color .4s, color .4s, opacity .4s, filter .4s;
+}
+.time-switch .world-link::before {
+  content: ""; position: absolute; left: -5px; top: 12px; bottom: 12px;
+  border-left: 1px solid currentColor; opacity: .28;
+}
+.time-switch .world-link svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.time-switch .world-link:hover { opacity: 1; color: #c98f12; background: rgb(253 240 194 / .65); }
+:root[data-time="night"] .time-switch .world-link:hover { color: #ffe29a; background: rgb(255 224 148 / .16); filter: drop-shadow(0 0 6px rgb(255 224 148 / .45)); }
 .time-switch [data-time="b612"] { position: relative; margin-left: 7px; }
 .time-switch [data-time="b612"]::before {
   content: ""; position: absolute; left: -5px; top: 12px; bottom: 12px;
@@ -191,7 +204,7 @@ figure { margin: 0; }
 /* 画里另外加上的小东西（墙上的海鸥、飞过的海鸥）跟着画面一起变暖、变暗，免得在夜景里发亮 */
 .wall-gull, .flying-gull { transition: filter var(--time-fade) ease-in-out, opacity var(--time-fade) ease-in-out; }
 .b612-gl, .b612-layer { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
-.panorama .scene-b612 img { object-position: 50% 50%; }
+.panorama .scene-b612 img, :root[data-time="b612"] .panorama > picture img { object-position: 50% 50%; }
 :root[data-time="b612"] .wall-gull, :root[data-time="b612"] .flying-gull { opacity: 0; pointer-events: none; }
 :root[data-time="b612"] .decor-boat, :root[data-time="b612"] .footer-gull { opacity: 0; }
 .decor-boat, .footer-gull { transition: filter var(--time-fade) ease-in-out, opacity var(--time-fade) ease-in-out; }
@@ -374,9 +387,9 @@ figure { margin: 0; }
   .site-header { padding: 14px 0; gap: 8px; }
   .wordmark { font-size: 21px; }
   .header-tools { gap: 0; }
-  .time-switch button { width: 36px; height: 40px; }
-  .time-switch [data-mode="auto"], .time-switch [data-time="b612"] { margin-left: 5px; }
-  .time-switch [data-mode="auto"]::before, .time-switch [data-time="b612"]::before { left: -4px; }
+  .time-switch button, .time-switch .world-link { width: 36px; height: 40px; }
+  .time-switch [data-mode="auto"], .time-switch [data-time="b612"], .time-switch .world-link { margin-left: 5px; }
+  .time-switch [data-mode="auto"]::before, .time-switch [data-time="b612"]::before, .time-switch .world-link::before { left: -4px; }
   .wall-gull { left: 49.6%; top: 72.9%; width: 15%; }
   .footer-inner { flex-direction: column; align-items: flex-start; padding-bottom: 82px; }
   .decor-boat { left: auto; right: 8%; bottom: 60px; width: 44px; animation: bob 6s ease-in-out infinite; }
@@ -791,7 +804,7 @@ figure { margin: 0; }
 .float-bar .float-bar-search > svg { left: 13px; top: 18px; width: 16px; height: 16px; }
 .float-bar-theme {
   flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin: 0; padding: 0;
-  border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer;
+  border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; text-decoration: none;
   -webkit-tap-highlight-color: transparent; transition: background-color .2s, color .2s;
 }
 .float-bar-theme:hover { background: rgb(214 236 247 / .55); color: var(--ink); }
@@ -1729,7 +1742,7 @@ body::before {
 .bottle-letter.is-star-mail .letter-close { color: #b9c3dc; }
 .bottle-letter.is-star-mail .letter-close:hover { background: rgb(255 224 148 / .14); color: #fff5d6; }
 @media (max-width: 640px), (max-aspect-ratio: 3/4) {
-  .panorama.is-full .scene-b612 img { object-position: 47% 48%; }
+  .panorama.is-full .scene-b612 img, :root[data-time="b612"] .panorama.is-full > picture img { object-position: 47% 48%; }
 }
 :root[data-time="b612"] .masthead-title {
   text-shadow: 0 2px 22px rgb(6 11 28 / .85), 0 0 38px rgb(255 216 140 / .24);

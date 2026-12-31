@@ -20,16 +20,16 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
-  <link rel="stylesheet" href="/styles.css?v=f1cc7731">
+  <link rel="stylesheet" href="/styles.css?v=6237f2e4">
   <link rel="stylesheet" href="/exam-timer.css?v=c7d72774">
   <link rel="stylesheet" href="/tools-extra.css?v=30d37d5e">
   <link rel="preload" href="/assets/fonts/title-font.woff" as="font" type="font/woff" crossorigin>
   <link rel="alternate" type="application/rss+xml" title="QIYU的海边小世界" href="/feed.xml">
-  <script src="/seaside-clock.js?v=1aa703f0"></script>
+  <script src="/seaside-clock.js?v=b2f73280"></script>
   <script src="/ambience.js?v=329aeb42" defer></script>
-  <script src="/seaside-time.js?v=75dbd9f7" defer></script>
+  <script src="/seaside-time.js?v=703bb828" defer></script>
   <script src="/season.js?v=c195e02d" defer></script>
-  <script src="/blog.js?v=19b4b8ac" defer></script>
+  <script src="/blog.js?v=c98f974f" defer></script>
   <script src="/date-calc.js?v=45b44872" defer></script>
 </head>
 <body class="is-tool">
@@ -53,10 +53,10 @@
       <button type="button" data-mode="auto" aria-pressed="false" aria-label="自动（跟随本地时间）">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.2 8.4A6.4 6.4 0 1 0 15 13.8"/><path d="M16.6 5.2v3.4h-3.4M10 6.6V10l2.2 1.6"/></svg>
       </button>
-      <!-- B-612：小王子的星空与云海世界（可反复点击切换星空与海边，状态持久保存） -->
-      <button type="button" data-time="b612" aria-pressed="false" aria-label="前往 B-612（小王子星空）">
+      <!-- B-612：独立星空小世界入口 -->
+      <a class="world-link" href="/b612/" aria-label="前往 B-612（QIYU的星空小世界）" title="前往 B-612 星空小世界">
         <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.6"/><ellipse cx="10" cy="10" rx="8.2" ry="2.6" transform="rotate(-24 10 10)"/><path d="M15.4 3.4v1.8M14.5 4.3h1.8"/></svg>
-      </button>
+      </a>
     </div>
     <!-- 海边声景：左下角的小播放器（默认静音，点开才下载声音；不支持 Web Audio 时保持隐藏）。
          圆形的播放/暂停、「听听海」和随时间变化的「正在播放」、播放时跳动的小音柱；
@@ -93,6 +93,7 @@
           <a href="/tags/"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.2 3.2h6.2l7.4 7.4-6.2 6.2-7.4-7.4Z"/><circle cx="6.8" cy="6.8" r="1.2"/></svg>标签</a>
           <a href="/archives/"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.4h14v3.2H3ZM4.4 7.6v8h11.2v-8M8.2 10.6h3.6"/></svg>归档</a>
           <a href="/tools/" aria-current="page"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m12.9 7.1-1.9 3.9-3.9 1.9 1.9-3.9Z"/></svg>小工具</a>
+          <a href="/b612/"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.6"/><ellipse cx="10" cy="10" rx="8.2" ry="2.6" transform="rotate(-24 10 10)"/><path d="M15.4 3.4v1.8M14.5 4.3h1.8"/></svg>B-612</a>
           <a href="/about/"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.2"/><path d="M3.8 17c.8-3.2 3.2-4.8 6.2-4.8s5.4 1.6 6.2 4.8"/></svg>关于</a>
         </nav>
       </div>

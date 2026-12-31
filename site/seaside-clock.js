@@ -14,7 +14,7 @@
   ];
   const TIMES = ['day', 'dusk', 'night'];
   const KEY = 'seaside-time'; // 本次浏览中访客的临时选择：auto，或手动选的 day / dusk / night
-  const WORLD_KEY = 'seaside-world'; // 跨会话保存的世界选择：'b612'，直到访客再切回海边
+  try { localStorage.removeItem('seaside-world'); } catch (err) { /* 清理旧版 B-612 跨会话状态 */ }
 
   const table = HOURS.map(([at, time]) => { const [h, m] = at.split(':').map(Number); return [h * 60 + m, time]; });
   const minuteOf = (d) => d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60 + d.getMilliseconds() / 60000;
@@ -34,13 +34,10 @@
     return ((next === undefined ? table[0][0] + 1440 : next) - now) * 60000;
   }
 
-  // 首屏：本次浏览临时选的时间 > 持久化的 B-612 世界 > 自动海边
-  let saved = null, world = null;
+  // 首屏：本次浏览临时选的时间 > 自动海边
+  let saved = null;
   try { saved = sessionStorage.getItem(KEY); } catch (err) { /* 隐私模式等：当作没选过 */ }
-  try { world = localStorage.getItem(WORLD_KEY); } catch (err) { /* 无痕模式等：当作没存过 */ }
-  const manual = TIMES.includes(saved)
-    ? saved
-    : (saved === 'b612' || (!saved && world === 'b612') ? 'b612' : null);
+  const manual = TIMES.includes(saved) ? saved : null;
   const initial = manual || at();
 
   // 白天插画是海景的底层（黄昏、夜晚两层叠在它上面），但不必总是先下载它：
@@ -66,13 +63,6 @@
   function showDay(picture) {
     dayPicture = picture;
     if (initial === 'day') { ensureDay(); return; }
-    // 星空里看不到海边插画（海面特效也不启动），不必在后台下载；访客切回海边、或星空插画没加载出来退回白天时再下载
-    if (initial === 'b612') {
-      const root = document.documentElement;
-      const watch = new MutationObserver(() => { if (root.dataset.time !== 'b612') { watch.disconnect(); ensureDay(); } });
-      watch.observe(root, { attributes: true, attributeFilter: ['data-time'] });
-      return;
-    }
     const later = () => setTimeout(ensureDay, 400);
     if (document.readyState === 'complete') later(); else addEventListener('load', later, { once: true });
   }
@@ -98,27 +88,7 @@
     },
   };
 
-  // B-612 插画：普通屏用 1774 宽，高清屏（系统缩放 125% 起）和手机用 2 倍版（scripts/upscale-hero.py 生成：原画放大 2 倍，只锐化亮度）。
-  // sizes 写 1774px：浏览器在 1 倍屏上正好选 1774 宽那张，不会因为差一点就去下 2 倍版。
-  // 手机竖图按高度铺满，实际显示宽度约是屏幕宽的 1.7 倍
-  const B612 = {
-    srcset: '/assets/hero/hero-b612-desktop-1200.webp 1200w, /assets/hero/hero-b612-desktop.webp 1776w, /assets/hero/hero-b612-desktop-2x.webp 2688w',
-    sizes: '(max-width: 640px) 100vw, 1776px',
-    mobileSrcset: '/assets/hero/hero-b612-mobile.webp 864w, /assets/hero/hero-b612-mobile-2x.webp 1728w',
-    mobileSizes: '170vw',
-  };
-
-  const B612_FAVICON = 'data:image/svg+xml,' + encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#0c1226"/><circle cx="32" cy="48" r="24" fill="#1e366b" opacity=".55"/><path d="M39 16a15 15 0 1 0 11 23 12 12 0 1 1-11-23Z" fill="#f2cd7a"/><circle cx="17" cy="20" r="2.2" fill="#fff4cc"/><circle cx="46" cy="45" r="1.8" fill="#d4e6ff"/><circle cx="22" cy="47" r="1.5" fill="#ffe6a8"/></svg>'
-  );
-  function syncFavicon(time) {
-    const link = document.querySelector && document.querySelector('link[rel="icon"]');
-    if (!link) return;
-    if (!link.dataset.seasideHref) link.dataset.seasideHref = link.getAttribute('href') || '/favicon.svg';
-    link.href = time === 'b612' ? B612_FAVICON : link.dataset.seasideHref;
-  }
-
-  window.seaClock = { at, untilNext, KEY, WORLD_KEY, mode: manual ? 'manual' : 'auto', initial, showDay, ensureDay, syncFavicon, SEASIDE, B612 };
+  window.seaClock = { at, untilNext, KEY, mode: manual ? 'manual' : 'auto', initial, showDay, ensureDay, SEASIDE };
 
   // 尽早开始下载首屏那个时间的插画（宽屏横图、窄屏或竖屏用手机竖图）
   // 只有首页的海景是首屏主视觉，加 fetchpriority="high"；子页面顶部是矮横幅，不与字体/正文封面抢带宽
@@ -143,18 +113,12 @@
   }
   const root = document.documentElement;
   root.dataset.time = initial;
-  if (initial === 'night' || initial === 'b612') root.dataset.after = initial;
+  if (initial === 'night') root.dataset.after = initial;
   root.classList.add('time-instant', 'time-boot'); // time-boot：海景先藏着，等这个时间的插画下载好
-  if (initial === 'b612' && document.title) document.title = document.title.replace('海边小世界', '星空小世界');
   const themeMeta = document.querySelector && document.querySelector('meta[name="theme-color"]');
-  if (themeMeta) themeMeta.content = { dusk: '#fbeee3', night: '#111a33', b612: '#0c1226' }[initial] || '#fbf7ec';
-  syncFavicon(initial);
-  if (initial === 'b612') {
-    preload(B612.srcset, B612.mobileSrcset, B612.sizes, B612.mobileSizes);
-  } else {
-    const sc = SEASIDE[initial] || SEASIDE.day;
-    preload(sc.srcset, sc.mobileSrcset, SEASIDE.sizes, SEASIDE.mobileSizes);
-  }
+  if (themeMeta) themeMeta.content = { dusk: '#fbeee3', night: '#111a33' }[initial] || '#fbf7ec';
+  const sc = SEASIDE[initial] || SEASIDE.day;
+  preload(sc.srcset, sc.mobileSrcset, SEASIDE.sizes, SEASIDE.mobileSizes);
   // 万一后面的脚本没能运行，也不要让海景一直藏着
   setTimeout(() => root.classList.remove('time-boot', 'time-instant'), 8000);
 })();

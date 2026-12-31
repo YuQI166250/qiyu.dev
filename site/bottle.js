@@ -9,9 +9,9 @@
   const img = figure && figure.querySelector('picture img');
   const bottle = figure && figure.querySelector('.bottle');
   const letter = document.querySelector('.bottle-letter');
-  if (!figure || !img || !bottle || !letter || typeof letter.showModal !== 'function') return;
+  if (!figure || !img || !letter || typeof letter.showModal !== 'function') return;
 
-  const bottleImg = bottle.querySelector('.bottle-img');
+  const bottleImg = bottle ? bottle.querySelector('.bottle-img') : null;
   const toEl = letter.querySelector('.letter-to');
   const text = letter.querySelector('.letter-text');
   const sign = letter.querySelector('.letter-sign');
@@ -27,7 +27,8 @@
   starBtn.setAttribute('aria-haspopup', 'dialog');
   starBtn.hidden = true;
   starBtn.innerHTML = '<span class="star-mail-halo" aria-hidden="true"></span><span class="star-mail-bob" aria-hidden="true"><svg viewBox="0 0 36 36"><path d="M18 3.5c1.1 8.4 4.1 11.4 12.5 12.5-8.4 1.1-11.4 4.1-12.5 12.5-1.1-8.4-4.1-11.4-12.5-12.5 8.4-1.1 11.4-4.1 12.5-12.5Z"/></svg></span>';
-  bottle.after(starBtn);
+  if (bottle) bottle.after(starBtn);
+  else figure.appendChild(starBtn);
 
   const STAR_LETTERS = [
     '我在银河转弯的地方折了一颗纸星，如果你正好看到了，说明今晚的风把光吹到了你这边。',
@@ -89,7 +90,7 @@
   // ---------- 只在前台、海景可见时走的计时器（海边漂流瓶） ----------
   let inView = false, timer = 0, due = 0, since = 0, next = null;
   const isB612 = () => document.documentElement.dataset.time === 'b612';
-  const awake = () => inView && !document.hidden && !isB612();
+  const awake = () => !!bottle && inView && !document.hidden && !isB612();
   const starAwake = () => inView && !document.hidden && isB612();
 
   function wait(ms, fn) {
@@ -132,6 +133,7 @@
   }
 
   function place() {
+    if (!bottle) return false;
     spot = measure();
     if (!spot) return false;
     Object.assign(bottle.style, { left: spot.left + 'px', top: spot.top + 'px', width: spot.w + 'px' });
@@ -142,6 +144,7 @@
 
   // ---------- 漂来、停留、漂走 ----------
   function loadImage() {
+    if (!bottleImg) return Promise.resolve();
     if (!bottleImg.getAttribute('src')) bottleImg.src = SRC;
     return bottleImg.decode ? bottleImg.decode() : Promise.resolve();
   }
@@ -190,9 +193,11 @@
 
   function hide() {
     if (anim) { anim.cancel(); anim = null; }
-    if (document.activeElement === bottle) bottle.blur();
-    bottle.hidden = true;
-    bottle.style.transform = bottle.style.opacity = '';
+    if (bottle) {
+      if (document.activeElement === bottle) bottle.blur();
+      bottle.hidden = true;
+      bottle.style.transform = bottle.style.opacity = '';
+    }
     state = 'idle';
   }
 
@@ -209,7 +214,7 @@
     letter.showModal();
   }
 
-  bottle.addEventListener('click', () => {
+  if (bottle) bottle.addEventListener('click', () => {
     if (state !== 'arriving' && state !== 'floating') return;
     state = state === 'arriving' ? 'reading-arriving' : 'reading';
     stopWaiting(); // 阅读时不计时，瓶子也不会自己漂走
@@ -244,7 +249,7 @@
     const s = Math.max(fw / iw, fh / ih);
     const [px, py] = getComputedStyle(ref).objectPosition.split(' ').map((v) => parseFloat(v) / 100);
     const ox = (fw - iw * s) * px, oy = (fh - ih * s) * py;
-    const u = mobile ? 0.575 : 0.602, v = mobile ? 0.642 : 0.635;
+    const u = mobile ? 0.450 : 0.515, v = mobile ? 0.530 : 0.625;
     const x = ox + u * iw * s, y = oy + v * ih * s;
     const size = mobile ? 44 : 48;
     if (x - size / 2 < fw * 0.06 || x + size / 2 > fw * 0.94 || y < 80 || y > fh * 0.88) return null;
@@ -370,6 +375,6 @@
   window.addEventListener('resize', relayout);
   img.addEventListener('load', relayout);
 
-  wait(rand(1, 3) * MIN, arrive);
-  sWait(rand(35, 70) * 1000, sArrive);
+  if (bottle) wait(rand(1, 3) * MIN, arrive);
+  sWait(isB612() ? rand(18, 35) * 1000 : rand(35, 70) * 1000, sArrive);
 })();

@@ -16,33 +16,31 @@
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const coarse = window.matchMedia('(pointer: coarse)').matches;
 
-  // ---------- 1. 画中可点区域（按 hero-b612-desktop / mobile 原图像素实测） ----------
+  // ---------- 1. 画中可点区域（按 B-612 V4 绚丽浪漫星象台原图像素实测） ----------
   const SPOTS = {
     desktop: {
-      chair:  [0.268, 0.605, 0.355, 0.765],
-      rose:   [0.352, 0.665, 0.392, 0.755],
-      fox:    [0.465, 0.705, 0.528, 0.848],
-      plane:  [0.170, 0.140, 0.228, 0.205],
-      moon:   [0.698, 0.098, 0.754, 0.195],
-      planet: [0.668, 0.552, 0.702, 0.602],
+      chair:      [0.158, 0.522, 0.314, 0.855],
+      rose:       [0.318, 0.674, 0.383, 0.852],
+      fox:        [0.586, 0.665, 0.652, 0.856],
+      planet:     [0.695, 0.530, 0.870, 0.688],
+      lighthouse: [0.870, 0.698, 0.925, 0.794],
     },
     mobile: {
-      chair:  [0.210, 0.635, 0.395, 0.785],
-      rose:   [0.382, 0.692, 0.454, 0.782],
-      fox:    [0.556, 0.728, 0.706, 0.892],
-      plane:  [0.135, 0.130, 0.270, 0.195],
-      moon:   [0.682, 0.088, 0.790, 0.174],
-      planet: [0.642, 0.506, 0.684, 0.538],
+      chair:      [0.145, 0.588, 0.372, 0.848],
+      rose:       [0.370, 0.687, 0.458, 0.838],
+      fox:        [0.706, 0.692, 0.790, 0.818],
+      planet:     [0.620, 0.485, 0.880, 0.596],
+      lighthouse: [0.849, 0.608, 0.918, 0.682],
     },
   };
 
   const LABELS = {
-    chair: '搭着金黄围巾的小木椅',
-    rose: '玻璃罩里的玫瑰',
-    fox: '草坡上仰望星海的小狐狸',
-    plane: '夜空里飞过的双翼飞机',
-    moon: '星海之上的弯月',
-    planet: '远方漂浮的小行星',
+    chair: '搭着金黄围巾的观星椅',
+    rose: '全息玻璃罩里的红玫瑰',
+    fox: '悬崖边仰望星环的小狐狸',
+    plane: '拖着离子星尾的双翼飞船',
+    planet: '星海尽头的巨型星环行星',
+    lighthouse: '浮空小岛上的守望灯塔',
   };
 
   const LINES = {
@@ -54,25 +52,25 @@
     ],
     rose: [
       '我有四根小刺，足够保护自己啦。',
-      '晚风凉的时候，别忘了帮我盖好玻璃罩。',
+      '星海里的风有点凉，谢谢你一直点亮我的玻璃罩。',
       '你在我身上花过那么多时间，我当然是独一无二的。',
     ],
     fox: [
       '如果你驯养了我，我们就彼此需要了。',
-      '麦浪原本与我无关，可那片金黄会让我想起你的头发。',
+      '这里的星星那么多，可我一眼就能认出你经过的那一道星轨。',
       '只有用心才能看清，本质的东西是看不见的。',
     ],
     plane: [
       '在沙漠修好飞机的那天，有人请我画一只装在盒子里的绵羊。',
-      '嘘，盒子里的绵羊已经睡着啦。',
-    ],
-    moon: [
-      '晚风很轻，弯月正照着整片星海。',
-      '星海尽头的光，一直都是温柔的。',
+      '飞船的尾迹里洒满了星尘，嘘，盒子里的绵羊已经睡着啦。',
     ],
     planet: [
-      '远方那颗小小的星球上，也许正亮着一盏灯。',
-      '每一颗遥远的星星，都在替谁守着一个秘密。',
+      '那么大的星环行星，绕着它数一圈大概能装下整个游戏星系。',
+      '每一颗遥远的星球，都在替谁守着一个秘密。',
+    ],
+    lighthouse: [
+      '原来海边山坡上的白色灯塔，也在这里的浮空小岛上亮着灯。',
+      '不管飞到哪片星海，回头总能看见为你留着的那一束光。',
     ],
   };
 
@@ -172,19 +170,18 @@
     const cx = rect.left + rect.width * 0.5, cy = rect.top + rect.height * 0.5;
     if (key === 'rose') {
       addSpark(cx, cy - 4, { count: 12, vy: -18, spread: 24, colors: ['#ffb9c8', '#ffe6a8', '#ffd1dc'] });
-    } else if (key === 'moon') {
-      addSpark(cx, cy, { count: 10, vy: -4, spread: 30, colors: ['#fff4cc', '#ffe8a8', '#d2e0ff'] });
-      if (spawnMeteor) spawnMeteor(true);
     } else if (key === 'planet') {
-      addSpark(cx, cy, { count: 12, vy: -3, spread: 32, colors: ['#9be2ff', '#ffe8a8', '#d2c2ff'] });
+      addSpark(cx, cy, { count: 14, vy: -4, spread: 38, colors: ['#9be2ff', '#ffe8a8', '#d2c2ff'] });
+      if (spawnMeteor) spawnMeteor(true);
+    } else if (key === 'lighthouse') {
+      addSpark(cx, cy - 18, { count: 12, vx: -18, vy: -6, spread: 26, colors: ['#fff4cc', '#ffd882', '#9be2ff'] });
     } else if (key === 'chair') {
-      addSpark(cx + 12, cy - 4, { count: 9, vx: 26, vy: -6, spread: 16, colors: ['#ffebad', '#ffd882'] });
-      if (spawnPetalBurst) spawnPetalBurst(cx + 8, cy - 6, 4);
+      addSpark(cx - 16, cy - 10, { count: 10, vx: -26, vy: -6, spread: 18, colors: ['#ffebad', '#ffd882'] });
     } else if (key === 'fox') {
       addSpark(cx, cy + 4, { count: 10, vy: -16, spread: 34, colors: ['#ffebad', '#ffd382', '#fff4cc'] });
     } else if (key === 'plane') {
       for (let i = 0; i < 8; i++) {
-        addSpark(cx - 20 + i * 7, cy - 8 + i * 3, { count: 1, vx: -18, vy: -5, spread: 5, colors: ['#fff4cc', '#d4e6ff'] });
+        addSpark(cx - 24 + i * 6, cy + 12 - i * 2, { count: 1, vx: -18, vy: 4, spread: 5, colors: ['#9be2ff', '#fff4cc', '#d4e6ff'] });
       }
     } else {
       addSpark(cx, cy, { count: 8, vy: -9, spread: 24, colors: ['#ffebad', '#ffe098'] });
@@ -229,31 +226,37 @@
     const ox = (fw - iw * s) * px, oy = (fh - ih * s) * py;
     const inView = (r) => (r.left >= -6 && r.top >= 0 && r.left + r.width <= fw + 6 && r.top + r.height <= fh * 0.99 ? r : null);
 
-    // 同步场景几何锚点给星夜特效画布（弯月、玫瑰、树冠星瓣、飞机尾迹、星海雾带与金色星河贝塞尔弧线）
+    // 同步场景几何锚点给星夜特效画布（玫瑰、巨型星环行星、浮空灯塔、斜向银河星尘弧线）
     const pt = (u, v) => ({ x: ox + u * iw * s, y: oy + v * ih * s });
     anchors = kind === 'mobile'
       ? {
-          moon: pt(0.736, 0.131), moonR: 0.036 * ih * s, rose: pt(0.418, 0.737),
-          tree: pt(0.42, 0.49), planeTail: pt(0.145, 0.160),
-          p1: pt(0.663, 0.522), p2: pt(0.903, 0.411),
-          seaCenter: pt(0.62, 0.68), seaW: 0.72 * iw * s, seaH: 0.18 * ih * s,
-          riverMain: [pt(0.48, 0.74), pt(0.72, 0.68), pt(0.98, 0.59)],
-          riverLeft: [pt(0.02, 0.32), pt(0.14, 0.40), pt(0.28, 0.52)],
+          moon: pt(0.751, 0.541), moonR: 0.088 * ih * s, rose: pt(0.414, 0.750),
+          planeTail: pt(0.08, 0.14), beacon: pt(0.884, 0.615),
+          p1: pt(0.884, 0.645), p2: pt(0.884, 0.645),
+          riverLeft: [pt(0.08, 0.14), pt(0.24, 0.24), pt(0.40, 0.32)],
+          riverMain: [pt(0.120, 0.540), pt(0.500, 0.340), pt(0.920, 0.200)],
           scale: (ih * s) / 1152,
         }
       : {
-          moon: pt(0.728, 0.148), moonR: 0.044 * ih * s, rose: pt(0.372, 0.710),
-          tree: pt(0.355, 0.455), planeTail: pt(0.178, 0.158),
-          p1: pt(0.685, 0.577), p2: pt(0.845, 0.450),
-          seaCenter: pt(0.58, 0.615), seaW: 0.56 * iw * s, seaH: 0.18 * ih * s,
-          riverMain: [pt(0.48, 0.79), pt(0.74, 0.72), pt(0.98, 0.44)],
-          riverLeft: [pt(0.01, 0.31), pt(0.13, 0.41), pt(0.27, 0.54)],
+          moon: pt(0.781, 0.610), moonR: 0.125 * ih * s, rose: pt(0.350, 0.748),
+          planeTail: pt(0.10, 0.15), beacon: pt(0.890, 0.708),
+          p1: pt(0.897, 0.746), p2: pt(0.897, 0.746),
+          riverLeft: [pt(0.10, 0.15), pt(0.24, 0.24), pt(0.37, 0.32)],
+          riverMain: [pt(0.240, 0.580), pt(0.550, 0.370), pt(0.920, 0.180)],
           scale: (ih * s) / 756,
         };
     Object.assign(anchors, { kind, ox, oy, sw: iw * s, sh: ih * s });
-    if (onAnchors) onAnchors(ref === bImg ? ref : null, kind);
+    if (onAnchors) onAnchors(ref, kind);
 
-    for (const [key, [u0, v0, u1, v1]] of Object.entries(SPOTS[kind])) {
+    for (const key of Object.keys(buttons)) {
+      const coords = SPOTS[kind][key];
+      const btn = buttons[key];
+      if (!coords) {
+        boxes[key] = null;
+        btn.hidden = true;
+        continue;
+      }
+      const [u0, v0, u1, v1] = coords;
       const raw = {
         left: ox + u0 * iw * s, top: oy + v0 * ih * s,
         width: (u1 - u0) * iw * s, height: (v1 - v0) * ih * s,
@@ -264,7 +267,6 @@
         width: w, height: h,
       });
       boxes[key] = box;
-      const btn = buttons[key];
       btn.hidden = !box;
       if (box) Object.assign(btn.style, { left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px' });
     }
@@ -278,6 +280,7 @@
   const schedulePlace = () => { cancelAnimationFrame(frameReq); frameReq = requestAnimationFrame(place); };
   window.addEventListener('resize', schedulePlace);
   figure.addEventListener('seatime', schedulePlace);
+  img.addEventListener('load', schedulePlace);
   if (window.seaTime && window.seaTime.layers && window.seaTime.layers.b612) {
     window.seaTime.layers.b612.addEventListener('load', schedulePlace);
   }
@@ -288,15 +291,15 @@
   const GL_SCENES = {
     desktop: {
       mask: '/assets/hero/hero-b612-desktop-mask.png',
-      scarf: [0.285, 0.620, 0.362, 0.684],
-      p1: [0.685, 0.577, 0.022, 0.036],
-      p2: [0.845, 0.450, 0.020, 0.034],
+      scarf: [0.080, 0.625, 0.205, 0.695],
+      p1: [0.897, 0.746, 0.032, 0.052],
+      p2: [0.897, 0.746, 0.010, 0.010],
     },
     mobile: {
       mask: '/assets/hero/hero-b612-mobile-mask.png',
-      scarf: [0.258, 0.658, 0.398, 0.704],
-      p1: [0.663, 0.522, 0.032, 0.025],
-      p2: [0.903, 0.411, 0.034, 0.027],
+      scarf: [0.030, 0.660, 0.218, 0.722],
+      p1: [0.884, 0.645, 0.040, 0.042],
+      p2: [0.884, 0.645, 0.010, 0.010],
     },
   };
   const GL_VERT = `
@@ -351,7 +354,7 @@
         vec2 scOut = max(uScarf.xy - uv, uv - uScarf.zw);
         float inScarf = 1.0 - smoothstep(0.0, 4.0 * uPx.y, max(scOut.x, scOut.y));
         if (inScarf > 0.01) {
-          float relX = clamp((uv.x - uScarf.x) / max(0.001, uScarf.z - uScarf.x), 0.0, 1.0);
+          float relX = clamp((uScarf.z - uv.x) / max(0.001, uScarf.z - uScarf.x), 0.0, 1.0);
           float flutter = sin(t * 2.5 - relX * 7.5) * 2.7 + sin(t * 3.8 - relX * 11.5) * 0.7;
           otherOffset += vec2(sin(t * 1.9 - relX * 4.5) * 0.8, flutter) * relX * uPx * layers.g * inScarf;
         }
@@ -474,7 +477,7 @@
   }
   async function syncGlTextures() {
     if (glState !== 'ready' || !anchors) return;
-    const bImg = window.seaTime && window.seaTime.layers && window.seaTime.layers.b612;
+    const bImg = (window.seaTime && window.seaTime.layers && window.seaTime.layers.b612) || img;
     const src = bImg && bImg.currentSrc;
     const kind = anchors.kind;
     if (!src || (src === glImgSrc && kind === glKind)) return;
@@ -601,15 +604,15 @@
         star: Math.random() < 0.16,
       });
     }
-    // 2) 草坡野花间缓缓升起的暖金星萤
+    // 2) 玫瑰罩与石盘露台边缘升起的暖金星萤
     const fireflyWant = coarse ? 7 : 12;
     for (let i = 0; i < fireflyWant; i++) {
       fireflies.push({
-        x: rand(0.06, 0.94), y: rand(0.72, 0.93),
+        x: rand(0.14, 0.46), y: rand(0.66, 0.90),
         vx: rand(-0.004, 0.005), vy: -rand(0.004, 0.011),
         ph: rand(0, Math.PI * 2), sp: rand(0.9, 1.9),
         size: rand(5, 10.5),
-        glow: Math.random() < 0.75 ? glows.gold : glows.warm,
+        glow: Math.random() < 0.78 ? glows.gold : glows.warm,
       });
     }
   }
@@ -632,8 +635,8 @@
   // ---- 在插画里找星星 ----
   // 把插画缩小画到离屏画布上，取星海地平线以上、比周围亮很多的局部亮点；避开弯月和飞机。结果按插画比例记下，任何屏幕都对得上
   const SKY = {
-    desktop: { horizon: 0.54, moon: [0.728, 0.148, 0.055], want: 84, flares: 7, width: 720 },
-    mobile: { horizon: 0.56, moon: [0.735, 0.136, 0.048], want: 56, flares: 5, width: 432 },
+    desktop: { horizon: 0.66, moon: [0.781, 0.610, 0.10], want: 88, flares: 8, width: 720 },
+    mobile: { horizon: 0.68, moon: [0.751, 0.541, 0.12], want: 60, flares: 6, width: 432 },
   };
   const painted = { desktop: null, mobile: null };
   const scanning = { desktop: false, mobile: false };
@@ -675,7 +678,7 @@
     };
     const [mu, mv, mr] = geo.moon;
     const moonX = mu * W, moonY = mv * H, moonR = mr * H * 2.2;
-    const [pu0, pv0, pu1, pv1] = SPOTS[kind].plane;
+    const planeBox = SPOTS[kind].plane;
     const cand = [];
     const yMax = Math.floor(H * geo.horizon);
     for (let y = 3; y < yMax; y++) {
@@ -686,7 +689,7 @@
         if (contrast < 34) continue;
         const u = x / W, v = y / H;
         if (Math.hypot(x - moonX, y - moonY) < moonR) continue;
-        if (u > pu0 - 0.03 && u < pu1 + 0.03 && v > pv0 - 0.04 && v < pv1 + 0.04) continue;
+        if (planeBox && u > planeBox[0] - 0.03 && u < planeBox[2] + 0.03 && v > planeBox[1] - 0.04 && v < planeBox[3] + 0.04) continue;
         cand.push({ u, v, c: contrast });
       }
     }
@@ -819,13 +822,13 @@
       r.u += r.speed * dt;
       if (r.u > 1) { r.u -= 1; r.spread = rand(-1, 1); }
     }
-    // 2) 草坡升起的暖金星萤
+    // 2) 玫瑰罩与石盘露台边缘升起的暖金星萤
     for (const f of fireflies) {
       f.x += f.vx * dt;
       f.y += f.vy * dt;
-      if (f.y < 0.64 || f.x < 0.02 || f.x > 0.98) {
-        f.x = rand(0.06, 0.94);
-        f.y = rand(0.84, 0.95);
+      if (f.y < 0.56 || f.x < 0.10 || f.x > 0.50) {
+        f.x = rand(0.14, 0.46);
+        f.y = rand(0.72, 0.90);
         f.vx = rand(-0.004, 0.005);
         f.vy = -rand(0.004, 0.011);
       }
@@ -856,27 +859,7 @@
       }
     }
 
-    // 5) 树梢顺风飘向星海的金色星瓣
-    if (anchors && b612Strength > 0.7 && petals.length < (coarse ? 5 : 8) && (nextPetal -= dt) <= 0) {
-      nextPetal = rand(1.1, 2.3);
-      const k = anchors.scale;
-      petals.push({
-        x: anchors.tree.x + rand(-28, 22) * k,
-        y: anchors.tree.y + rand(-26, 28) * k,
-        vx: rand(16, 30) * k, vy: rand(5, 15) * k,
-        ang: rand(-0.6, 0.8), spin: rand(-0.85, 0.85),
-        len: rand(4.8, 7.6) * Math.max(0.75, k), wid: rand(1.9, 3.0) * Math.max(0.75, k),
-        sway: rand(0, Math.PI * 2), age: 0, dur: rand(4.4, 6.8),
-      });
-    }
-    for (let i = petals.length - 1; i >= 0; i--) {
-      const pt = petals[i];
-      pt.age += dt;
-      pt.x += (pt.vx + Math.sin(pt.age * 1.5 + pt.sway) * 6) * dt;
-      pt.y += (pt.vy + Math.cos(pt.age * 1.15 + pt.sway) * 4.5) * dt;
-      pt.ang += pt.spin * dt;
-      if (pt.age >= pt.dur) petals.splice(i, 1);
-    }
+    // 5) V3 科幻小王子场景无树冠，保留玫瑰微光与飞船星尘飘带
 
     // 6) 双翼飞机后方极淡的银金星雾尾迹
     if (anchors && b612Strength > 0.7 && boxes.plane && (nextPlaneWisp -= dt) <= 0) {
@@ -948,9 +931,14 @@
         if (r.star && pulse > 0.65) sprite(flareWarm, x, y, sz * 2.2, a * 0.55);
       }
 
-      // 3) 弯月：柔和呼吸月晕
+      // 3) 巨型星环行星微弱大气光晕 + 浮空灯塔暖金灯火呼吸
       const breath = 0.5 + 0.5 * Math.sin(t * 0.55);
-      sprite(glows.warm, A.moon.x, A.moon.y, A.moonR * (4.0 + 0.55 * breath), (0.11 + 0.055 * breath) * k);
+      sprite(glows.cyan, A.moon.x, A.moon.y, A.moonR * (2.6 + 0.14 * breath), (0.055 + 0.025 * breath) * k);
+      if (A.beacon) {
+        const lamp = 0.65 + 0.35 * Math.sin(t * 1.9);
+        sprite(glows.warm, A.beacon.x, A.beacon.y, 38 * rk * (0.9 + 0.25 * lamp), (0.28 + 0.22 * lamp) * k);
+        sprite(flareWarm, A.beacon.x, A.beacon.y, 26 * rk * (0.9 + 0.2 * lamp), (0.22 + 0.18 * lamp) * k);
+      }
 
       // 4) 画里的星星：细腻呼吸闪烁，亮星带清透星芒
       const list = painted[A.kind];
@@ -988,20 +976,11 @@
         ctx.restore();
       }
 
-      // 5) 玫瑰玻璃罩温柔暖光 + 远方两颗小行星微光与淡金细环
-      sprite(glows.pink, A.rose.x, A.rose.y - 4 * rk, 64 * rk * (0.94 + 0.08 * Math.sin(t * 1.4)), (0.18 + 0.07 * Math.sin(t * 1.4)) * k);
-      sprite(glows.cyan, A.p1.x, A.p1.y, 48 * rk * (0.95 + 0.08 * Math.sin(t * 0.7)), (0.14 + 0.06 * Math.sin(t * 0.7)) * k);
-      ctx.save();
-      ctx.translate(A.p1.x, A.p1.y);
-      ctx.rotate(-0.34);
-      ctx.globalAlpha = (0.22 + 0.08 * Math.sin(t * 0.9)) * k;
-      ctx.strokeStyle = '#d8eaff';
-      ctx.lineWidth = Math.max(0.8, 1.1 * rk);
-      ctx.beginPath(); ctx.ellipse(0, 0, 22 * rk, 6.2 * rk, 0, 0, Math.PI * 2); ctx.stroke();
-      const orbX = Math.cos(t * 0.75) * 22 * rk, orbY = Math.sin(t * 0.75) * 6.2 * rk;
-      sprite(glows.warm, orbX, orbY, 7.5 * rk, (0.45 + 0.35 * Math.sin(t * 0.75)) * k);
-      ctx.restore();
-      sprite(glows.warm, A.p2.x, A.p2.y, 40 * rk * (0.95 + 0.08 * Math.sin(t * 0.55 + 2)), (0.12 + 0.055 * Math.sin(t * 0.55 + 2)) * k);
+      // 5) 玫瑰全息玻璃罩温柔暖光 + 浮空岛微光
+      sprite(glows.pink, A.rose.x, A.rose.y - 4 * rk, 68 * rk * (0.94 + 0.08 * Math.sin(t * 1.4)), (0.2 + 0.08 * Math.sin(t * 1.4)) * k);
+      sprite(glows.gold, A.rose.x, A.rose.y + 8 * rk, 54 * rk * (0.94 + 0.08 * Math.sin(t * 1.1)), (0.15 + 0.06 * Math.sin(t * 1.1)) * k);
+      sprite(glows.cyan, A.p1.x, A.p1.y, 44 * rk * (0.95 + 0.08 * Math.sin(t * 0.7)), (0.08 + 0.04 * Math.sin(t * 0.7)) * k);
+      sprite(glows.warm, A.p2.x, A.p2.y, 36 * rk * (0.95 + 0.08 * Math.sin(t * 0.55 + 2)), (0.09 + 0.04 * Math.sin(t * 0.55 + 2)) * k);
     }
 
     // 6) 树梢飘向星海的金色星瓣
