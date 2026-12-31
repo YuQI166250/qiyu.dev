@@ -450,6 +450,10 @@
         const r = article.getBoundingClientRect();
         const ratio = Math.min(1, Math.max(0, (innerHeight * 0.4 - r.top) / r.height));
         progress.style.transform = `scaleX(${ratio})`;
+      } else if (isB612Page) {
+        const maxScroll = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+        const ratio = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+        progress.style.transform = `scaleX(${ratio})`;
       }
     };
     addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
