@@ -29,7 +29,7 @@ function resolveApiKey() {
   if (process.env.STEAM_API_KEY && process.env.STEAM_API_KEY.trim()) {
     return process.env.STEAM_API_KEY.trim();
   }
-  if (existsSync(KEY_FILE)) {
+  if (!process.env.GITHUB_ACTIONS && existsSync(KEY_FILE)) {
     return readFile(KEY_FILE, 'utf8').then((s) => s.trim()).catch(() => '');
   }
   return Promise.resolve('');
@@ -37,7 +37,7 @@ function resolveApiKey() {
 
 async function loadPrivateHidden() {
   const ids = new Set();
-  if (existsSync(PRIVATE_HIDDEN_FILE)) {
+  if (!process.env.GITHUB_ACTIONS && existsSync(PRIVATE_HIDDEN_FILE)) {
     try {
       const raw = JSON.parse(await readFile(PRIVATE_HIDDEN_FILE, 'utf8'));
       const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.hidden) ? raw.hidden : []);
@@ -849,18 +849,32 @@ function finalizeData(raw, curation, storeMeta = new Map()) {
   };
 }
 
-async function hasExistingGoodData() {
-  if (!existsSync(OUT_FILE)) return false;
+async function readExistingData() {
+  if (!existsSync(OUT_FILE)) return null;
   try {
-    const old = JSON.parse(await readFile(OUT_FILE, 'utf8'));
-    return old && old.status === 'ok' && Array.isArray(old.games) && old.games.length > 0;
+    return JSON.parse(await readFile(OUT_FILE, 'utf8'));
   } catch {
-    return false;
+    return null;
   }
 }
 
+const isGoodData = (d) => Boolean(d && d.status === 'ok' && Array.isArray(d.games) && d.games.length > 0);
+const isFullData = (d) => Boolean(isGoodData(d) && !d.partialLibrary);
+
 async function main() {
+  const existing = await readExistingData();
   const apiKey = await resolveApiKey();
+
+  if (!apiKey && isFullData(existing)) {
+    console.log(`未配置 STEAM_API_KEY，保留现有完整库快照（${existing.games.length} 款游戏），跳过公开页降级同步。`);
+    return;
+  }
+
+  if (Boolean(process.env.GITHUB_ACTIONS) && apiKey && !(process.env.STEAM_HIDDEN_APPIDS || '').trim() && isFullData(existing)) {
+    console.log(`GitHub Actions 检测到已配置 STEAM_API_KEY 但未配置 STEAM_HIDDEN_APPIDS，为避免同步出隐藏游戏，保留现有完整库快照（${existing.games.length} 款游戏）。`);
+    return;
+  }
+
   const curation = await loadCuration();
 
   let raw;
@@ -868,7 +882,7 @@ async function main() {
     raw = apiKey ? await syncWithApiKey(apiKey, curation) : await syncWithPublicProfile(curation);
   } catch (err) {
     console.error(`Steam 同步失败：${err.message}`);
-    if (await hasExistingGoodData()) {
+    if (isGoodData(existing)) {
       console.warn('保留现有 site/b612/steam-data.json，不覆盖。');
       process.exitCode = 1;
       return;
@@ -887,9 +901,14 @@ async function main() {
     };
   }
 
-  if (raw.status !== 'ok' && await hasExistingGoodData()) {
+  if (raw.status !== 'ok' && isGoodData(existing)) {
     console.warn(`同步结果状态为 ${raw.status}（${raw.message}），保留现有数据不覆盖。`);
     process.exitCode = 1;
+    return;
+  }
+
+  if (raw.partialLibrary && isFullData(existing)) {
+    console.log(`同步结果仅为公开主页的部分数据，保留现有完整库快照（${existing.games.length} 款游戏），不降级覆盖。`);
     return;
   }
 
