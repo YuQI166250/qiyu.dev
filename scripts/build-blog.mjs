@@ -37,6 +37,7 @@ const SITE_NAME = 'QIYU的海边小世界'; // RSS 用的网站名
 const TAB_NAME = 'QIYU'; // 浏览器标签上的名字：「文章标题 · QIYU」
 const SITE_URL = 'https://qiyu.dev';
 const SHARE_IMAGE = '/assets/share/qiyu-share.jpg'; // 默认分享图（1200×630，海景 + 站名）
+const B612_SHARE_IMAGE = '/assets/share/qiyu-b612-share.jpg'; // 星空页分享图，用 scripts/make-b612-share.py 生成
 
 // 分享卡片：链接发到 QQ、Discord、Telegram 等地方时显示标题、简介和图片（Open Graph / Twitter Card）。
 // 文章有封面时，用封面旁边同名的「-share.jpg」（1200×630，JPEG 兼容性最好）；没有就用默认分享图
@@ -614,7 +615,7 @@ await write('b612/index.html', `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0c1226">
   <meta name="description" content="QIYU的星空小世界（B-612）：收藏玩过的 Steam 游戏、全成就殿堂与最稀有星光成就。">
-  <title>QIYU的星空小世界 · B-612</title>${shareTags({ path: '/b612/', title: 'QIYU的星空小世界 · B-612', description: '收藏玩过的 Steam 游戏、全成就殿堂与最稀有星光成就。' })}
+  <title>QIYU的星空小世界 · B-612</title>${shareTags({ path: '/b612/', title: 'QIYU的星空小世界 · B-612', description: '收藏玩过的 Steam 游戏、全成就殿堂与最稀有星光成就。', image: B612_SHARE_IMAGE })}
   <link rel="icon" href="/b612-favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
@@ -626,7 +627,6 @@ await write('b612/index.html', `<!doctype html>
   <link rel="alternate" type="application/rss+xml" title="${SITE_NAME}" href="/feed.xml">
   <script src="${assetUrl('/b612.js')}" defer></script>
   <script src="${assetUrl('/ambience.js')}" defer></script>
-  <script src="${assetUrl('/bottle.js')}" defer></script>
   <script src="${assetUrl('/blog.js')}" defer></script>
   <script src="${assetUrl('/b612-steam.js')}" defer></script>
 </head>
@@ -681,16 +681,6 @@ await write('b612/index.html', `<!doctype html>
   ${b612Footer}
 
   <dialog class="b612-modal" id="b612-modal" aria-labelledby="b612-modal-title"></dialog>
-  <dialog class="bottle-letter is-star-mail" aria-labelledby="letter-to" aria-describedby="letter-text">
-    <div class="letter-paper">
-      <button class="letter-close" type="button" aria-label="合上信纸">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg>
-      </button>
-      <p class="letter-to" id="letter-to">致望向星海的人：</p>
-      <p class="letter-text" id="letter-text"></p>
-      <p class="letter-sign"></p>
-    </div>
-  </dialog>
 </body>
 </html>
 `);

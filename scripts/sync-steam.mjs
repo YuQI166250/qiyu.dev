@@ -1,4 +1,5 @@
 // Steam 数据同步脚本：拉取 QIYU 的游戏库、游玩时长、成就与全球稀有度，生成 site/b612/steam-data.json。
+// 主文件只放已解锁的成就；未解锁的按游戏拆到 site/b612/locked/<appid>.json，页面点开时才加载。
 // 零依赖，仅使用 Node.js 内置模块。
 //
 // 支持两种模式：
@@ -6,13 +7,14 @@
 //   B) 公开 Steam 社区 XML + 免 Key 全球成就稀有度接口（无 Key 时自动降级使用）
 //
 // 用法：node scripts/sync-steam.mjs
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_FILE = path.join(ROOT, 'site', 'b612', 'steam-data.json');
+const LOCKED_DIR = path.join(ROOT, 'site', 'b612', 'locked');
 const CURATION_FILE = path.join(ROOT, 'content', 'b612-steam.json');
 const PRIVATE_HIDDEN_FILE = path.join(ROOT, 'private', 'steam-hidden.json');
 const KEY_FILE = path.join(ROOT, '.steam-key');
@@ -23,6 +25,8 @@ const REQUEST_TIMEOUT_MS = 12000;
 const UA = 'Mozilla/5.0 (compatible; qiyu.dev-b612-sync/1.0)';
 
 const round1 = (n) => Math.round((Number(n) || 0) * 10) / 10;
+// 年份统一按北京时间算（与 site/b612-steam.js 一致），不受运行机器的时区影响
+const beijingYear = (ts) => new Date((ts + 8 * 3600) * 1000).getUTCFullYear();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function resolveApiKey() {
@@ -671,29 +675,30 @@ function computeAnalytics(games) {
     othersCount: Math.max(0, games.length - top8.length),
   };
 
-  // 4) 年度星轨（2020 起，按成就解锁年份 & 最后游玩年份统计）
+  // 4) 年度星轨（2020 起）：每年解锁的成就数，以及当年有记录的游戏数。
+  //    Steam 不提供分年时长，所以只数「当年解锁过成就，或最后一次游玩在当年」的游戏，是至少玩过的款数
   const yearMap = new Map();
   const ensureYear = (y) => {
-    if (!yearMap.has(y)) yearMap.set(y, { year: y, achCount: 0, lastPlayedHours: 0, lastPlayedGames: 0, gameAch: new Map() });
+    if (!yearMap.has(y)) yearMap.set(y, { year: y, achCount: 0, played: new Set(), gameAch: new Map() });
     return yearMap.get(y);
   };
   let maxYear = 2020;
   for (const g of games) {
     if (g.lastPlayed > 0) {
-      const y = new Date(g.lastPlayed * 1000).getFullYear();
+      const y = beijingYear(g.lastPlayed);
       if (y >= 2020) {
         const rec = ensureYear(y);
-        rec.lastPlayedHours += g.hours || 0;
-        rec.lastPlayedGames += 1;
+        rec.played.add(g.appid);
         if (y > maxYear) maxYear = y;
       }
     }
     for (const a of g.achievements || []) {
       if (a.unlocked && a.unlockTime > 0) {
-        const y = new Date(a.unlockTime * 1000).getFullYear();
+        const y = beijingYear(a.unlockTime);
         if (y >= 2020) {
           const rec = ensureYear(y);
           rec.achCount += 1;
+          rec.played.add(g.appid);
           rec.gameAch.set(g.appid, (rec.gameAch.get(g.appid) || 0) + 1);
           if (y > maxYear) maxYear = y;
         }
@@ -705,7 +710,7 @@ function computeAnalytics(games) {
   for (let y = 2020; y <= maxYear; y++) {
     const rec = yearMap.get(y);
     if (!rec) {
-      timeline.push({ year: y, achCount: 0, lastPlayedHours: 0, lastPlayedGames: 0, topGames: [] });
+      timeline.push({ year: y, achCount: 0, playedGames: 0, topGames: [] });
       continue;
     }
     const topGames = [...rec.gameAch.entries()]
@@ -715,8 +720,7 @@ function computeAnalytics(games) {
     timeline.push({
       year: y,
       achCount: rec.achCount,
-      lastPlayedHours: round1(rec.lastPlayedHours),
-      lastPlayedGames: rec.lastPlayedGames,
+      playedGames: rec.played.size,
       topGames,
     });
   }
@@ -849,6 +853,20 @@ function finalizeData(raw, curation, storeMeta = new Map()) {
   };
 }
 
+// 写出主文件和按游戏拆开的未解锁成就。每次先清空 locked/，后来隐藏的游戏不会留下旧文件
+async function writeOutput(output) {
+  await mkdir(path.dirname(OUT_FILE), { recursive: true });
+  await rm(LOCKED_DIR, { recursive: true, force: true });
+  await mkdir(LOCKED_DIR, { recursive: true });
+  const games = [];
+  for (const g of output.games) {
+    const locked = g.achievements.filter((a) => !a.unlocked);
+    if (locked.length) await writeFile(path.join(LOCKED_DIR, `${g.appid}.json`), JSON.stringify(locked), 'utf8');
+    games.push({ ...g, achievements: g.achievements.filter((a) => a.unlocked) });
+  }
+  await writeFile(OUT_FILE, JSON.stringify({ ...output, games }), 'utf8');
+}
+
 async function readExistingData() {
   if (!existsSync(OUT_FILE)) return null;
   try {
@@ -920,8 +938,7 @@ async function main() {
   }
 
   const output = finalizeData(raw, curation, storeMeta);
-  await mkdir(path.dirname(OUT_FILE), { recursive: true });
-  await writeFile(OUT_FILE, JSON.stringify(output), 'utf8');
+  await writeOutput(output);
 
   console.log(
     `完成 [${output.status}]：已玩 ${output.summary.playedGames} 款（库内 ${output.summary.totalGames} 款），` +

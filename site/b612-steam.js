@@ -57,13 +57,16 @@
     if (n <= 0) return '—';
     return `${Number.isInteger(n) ? n : n.toFixed(1)}h`;
   };
+  // 成就时间一律按北京时间算：不管访客在哪个时区，看到的作息、日期和称号都一样。
+  // 返回的 Date 已经加上 8 小时，只能用 getUTC* 读取
+  const beijing = (ts) => new Date((ts + 8 * 3600) * 1000);
   const fmtDate = (ts) => {
     if (!ts) return '';
-    const d = new Date(ts * 1000);
+    const d = beijing(ts);
     if (Number.isNaN(d.getTime())) return '';
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(d.getUTCDate()).padStart(2, '0');
     return `${y}-${m}-${day}`;
   };
   const fmtUpdated = (iso) => {
@@ -264,20 +267,20 @@
         if (!a.unlocked) continue;
         if (a.percent > 0 && a.percent < 5) rareUnder5Count++;
         if (!a.unlockTime) continue;
-        const dt = new Date(a.unlockTime * 1000);
+        const dt = beijing(a.unlockTime);
         if (Number.isNaN(dt.getTime())) continue;
         totalUnlockedWithTime++;
-        hours24[dt.getHours()]++;
-        weekdays[(dt.getDay() + 6) % 7]++;
+        hours24[dt.getUTCHours()]++;
+        weekdays[(dt.getUTCDay() + 6) % 7]++;
 
         const prevFirst = gameFirstUnlock.get(g.appid);
         if (!prevFirst || a.unlockTime < prevFirst) gameFirstUnlock.set(g.appid, a.unlockTime);
         const prevLast = gameLastUnlock.get(g.appid);
         if (!prevLast || a.unlockTime > prevLast) gameLastUnlock.set(g.appid, a.unlockTime);
 
-        const y = dt.getFullYear();
-        const m = String(dt.getMonth() + 1).padStart(2, '0');
-        const day = String(dt.getDate()).padStart(2, '0');
+        const y = dt.getUTCFullYear();
+        const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+        const day = String(dt.getUTCDate()).padStart(2, '0');
         const key = `${y}-${m}-${day}`;
         yearCounts.set(y, (yearCounts.get(y) || 0) + 1);
         let rec = dayMap.get(key);
@@ -1695,14 +1698,14 @@
 
     // --- 右下：年度星轨（2020–2026） ---
     const tl = an.timeline || [];
-    let tlMode = 'ach'; // 'ach' | 'hours'
+    let tlMode = 'ach'; // 'ach' | 'games'
     let activeYearIdx = Math.max(0, tl.length - 1);
     const tlBars = el('div', { class: 'b612-tl-bars' });
     const tlDetail = el('div', { class: 'b612-tl-detail' });
 
     function drawTimeline() {
       if (!tl.length) return;
-      const vals = tl.map((item) => tlMode === 'ach' ? item.achCount : item.lastPlayedHours);
+      const vals = tl.map((item) => tlMode === 'ach' ? item.achCount : (item.playedGames || 0));
       const maxVal = Math.max(1, ...vals);
 
       tlBars.replaceChildren(
@@ -1716,7 +1719,7 @@
             onclick: () => { activeYearIdx = i; drawTimeline(); },
             onpointerenter: () => { activeYearIdx = i; drawTimeline(); },
           },
-            el('span', { class: 'b612-tl-val', text: tlMode === 'ach' ? String(val) : (val > 0 ? fmtHoursShort(val) : '0') }),
+            el('span', { class: 'b612-tl-val', text: String(val) }),
             el('div', { class: 'b612-tl-track' }, el('i', { style: `height:${pct}%` })),
             el('span', { class: 'b612-tl-year', text: String(item.year) })
           );
@@ -1726,7 +1729,7 @@
       const cur = tl[activeYearIdx];
       const desc = tlMode === 'ach'
         ? `${cur.year} 年共解锁 ${cur.achCount} 个成就`
-        : `最后游玩落在 ${cur.year} 年的 ${cur.lastPlayedGames} 款游戏累计 ${fmtHoursShort(cur.lastPlayedHours)}`;
+        : `${cur.year} 年至少玩过 ${cur.playedGames || 0} 款游戏（按成就解锁和最后游玩时间统计）`;
 
       tlDetail.replaceChildren(
         el('p', { class: 'b612-tl-desc', text: desc }),
@@ -1748,7 +1751,7 @@
 
     const tlTabs = [
       ['ach', '年度解锁成就'],
-      ['hours', '活跃时长分布'],
+      ['games', '每年玩过几款'],
     ].map(([k, label]) => el('button', {
       type: 'button',
       class: `b612-sort${tlMode === k ? ' is-active' : ''}`,
@@ -1869,7 +1872,7 @@
       return el('div', { class: 'b612-panel b612-spot-card' },
         el('div', { class: 'b612-panel-head' },
           el('h3', { class: 'b612-panel-title', text: '24 小时出没星盘' }),
-          el('span', { class: 'b612-panel-note', text: `深夜占比 ${ps.nightShare}%` })
+          el('span', { class: 'b612-panel-note', text: `北京时间 · 深夜占比 ${ps.nightShare}%` })
         ),
         svgHost,
         detail,
@@ -2033,7 +2036,7 @@
       updateDetail(selectedDate);
     }
 
-    const yearTabs = yearList.slice(0, 7).map((yr) => el('button', {
+    const yearTabs = yearList.map((yr) => el('button', {
       type: 'button',
       class: `b612-sort${yr === activeYear ? ' is-active' : ''}`,
       text: String(yr),
@@ -2433,37 +2436,40 @@
   }
 
   // ---------- 5. 单游戏成就图鉴弹窗 ----------
+  // 主数据只含已解锁的成就；未解锁的放在 /b612/locked/<appid>.json，看到「全部 / 未解锁」时才取
+  const lockedCount = (g) => Math.max(0, g.achTotal - g.achUnlocked);
+  async function loadLocked(game) {
+    if (game.locked) return;
+    const res = await fetch(`/b612/locked/${game.appid}.json`, { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const list = await res.json();
+    game.locked = list.sort((a, b) => (b.percent || 0) - (a.percent || 0));
+  }
+
   function renderModalList() {
     if (!modal || !activeGame) return;
     const host = modal.querySelector('.b612-modal-list');
     host.replaceChildren();
-    const list = (activeGame.achievements || []).filter((a) => {
-      if (modalFilter === 'unlocked') return a.unlocked;
-      if (modalFilter === 'locked') return !a.unlocked;
-      return true;
-    }).slice();
+    const list = modalFilter === 'locked' ? [] : (activeGame.achievements || []).filter((a) => a.unlocked);
 
     list.sort((a, b) => {
-      if (a.unlocked !== b.unlocked) return a.unlocked ? -1 : 1;
       if (modalSort === 'time') {
         if ((b.unlockTime || 0) !== (a.unlockTime || 0)) return (b.unlockTime || 0) - (a.unlockTime || 0);
       }
-      if (a.unlocked) {
-        const pa = a.percent > 0 ? a.percent : 101;
-        const pb = b.percent > 0 ? b.percent : 101;
-        if (pa !== pb) return pa - pb;
-        return (b.unlockTime || 0) - (a.unlockTime || 0);
-      }
-      return (b.percent || 0) - (a.percent || 0);
+      const pa = a.percent > 0 ? a.percent : 101;
+      const pb = b.percent > 0 ? b.percent : 101;
+      if (pa !== pb) return pa - pb;
+      return (b.unlockTime || 0) - (a.unlockTime || 0);
     });
 
-    if (!list.length) {
+    const wantLocked = modalFilter !== 'unlocked' && lockedCount(activeGame) > 0;
+    if (!list.length && !wantLocked) {
       host.append(el('div', { class: 'b612-empty', text: '这个筛选下没有成就记录。' }));
       return;
     }
 
     let highlighted = null;
-    for (const a of list) {
+    const makeRow = (a) => {
       const tier = tierOf(a.percent);
       const tLabel = tierLabel(a.percent);
       const isHi = highlightAchId && a.id === highlightAchId;
@@ -2482,11 +2488,31 @@
         )
       );
       if (isHi) highlighted = row;
-      host.append(row);
-    }
+      return row;
+    };
+    host.append(...list.map(makeRow));
+    if (wantLocked) appendLocked(host, activeGame, makeRow);
     if (highlighted) {
       requestAnimationFrame(() => highlighted.scrollIntoView({ block: 'center', behavior: 'smooth' }));
     }
+  }
+
+  // 接在列表末尾显示未解锁成就：先放一行提示，取到后原地换成成就；期间切走了筛选或游戏就作废
+  function appendLocked(host, game, makeRow) {
+    if (game.locked) { host.append(...game.locked.map(makeRow)); return; }
+    const holder = el('div', { class: 'b612-empty', role: 'status', text: '正在读取未解锁的成就…' });
+    host.append(holder);
+    loadLocked(game).then(() => {
+      if (holder.isConnected) holder.replaceWith(...game.locked.map(makeRow));
+    }).catch(() => {
+      if (!holder.isConnected) return;
+      holder.replaceChildren('未解锁的成就没能读取到。 ', el('button', {
+        type: 'button',
+        class: 'b612-chip',
+        text: '重试',
+        onclick: () => { holder.remove(); appendLocked(host, game, makeRow); },
+      }));
+    });
   }
 
   function stepModalGame(delta) {
