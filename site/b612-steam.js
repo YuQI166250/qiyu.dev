@@ -1,5 +1,5 @@
 // B-612 星空小世界 · Steam 游戏与成就馆交互脚本
-// 读取静态数据 /b612/steam-data.json，按「已解锁成就最多 → 完成度 → 游玩时长」默认排序展示。
+// 读取静态数据 /b612/steam-data.json，游戏库默认按游玩时长从多到少展示。
 (() => {
   'use strict';
 
@@ -10,7 +10,7 @@
   const PAGE_SIZE = 24;
   let data = null;
   let filter = 'all';
-  let sortBy = 'ach'; // 默认：成就最多优先
+  let sortBy = 'hours'; // 默认：游玩最久优先
   let query = '';
   let showCount = PAGE_SIZE;
 
@@ -154,7 +154,7 @@
         if (b.achUnlocked !== a.achUnlocked) return b.achUnlocked - a.achUnlocked;
         return b.hours - a.hours;
       }
-      // 默认：成就数量最多 > 完成度高 > 游玩时长长
+      // 成就最多：成就数量 > 完成度高 > 游玩时长长
       if (b.achUnlocked !== a.achUnlocked) return b.achUnlocked - a.achUnlocked;
       if (b.achPct !== a.achPct) return b.achPct - a.achPct;
       return b.hours - a.hours;
@@ -1869,8 +1869,8 @@
     }));
 
     const sortBtns = [
-      ['ach', '成就最多'],
       ['hours', '游玩最久'],
+      ['ach', '成就最多'],
       ['pct', '完成度'],
       ['recent', '最近玩过'],
     ].map(([key, label]) => el('button', {
