@@ -568,7 +568,7 @@ async function fetchStoreMeta(appids, apiKey) {
       const payload = {
         ids: chunk.map((appid) => ({ appid })),
         context: { language: 'schinese', country_code: 'US' },
-        data_request: { include_basic_info: true, include_tag_count: 14 },
+        data_request: { include_basic_info: true, include_tag_count: 14, include_assets: true },
       };
       const url = `https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(payload))}`;
       const res = await fetchJson(url, { retries: 1, timeoutMs: 12000 });
@@ -583,7 +583,13 @@ async function fetchStoreMeta(appids, apiKey) {
           tags.push(name);
           if (tags.length >= 6) break;
         }
-        metaMap.set(id, { zhName, tags });
+        // 竖版海报（含 2 倍图）和宽幅剧照：只存文件名，页面按 appid 拼出完整地址
+        const art = {};
+        for (const [key, from] of [['poster', 'library_capsule'], ['poster2x', 'library_capsule_2x'], ['hero', 'library_hero']]) {
+          const file = item?.assets?.[from];
+          if (typeof file === 'string' && /^[\w./-]+$/.test(file)) art[key] = file;
+        }
+        metaMap.set(id, { zhName, tags, art });
       }
     } catch { /* 单个分批失败不阻断整体同步 */ }
   }
@@ -750,6 +756,7 @@ function finalizeData(raw, curation, storeMeta = new Map()) {
       lastPlayedText: g.lastPlayedText || '',
       headerImg: `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${g.appid}/header.jpg`,
       fallbackImg: g.fallbackImg || '',
+      art: sm.art || {},
       storeUrl: `https://store.steampowered.com/app/${g.appid}/`,
       achUnlocked,
       achTotal,

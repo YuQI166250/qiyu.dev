@@ -628,6 +628,8 @@ await write('b612/index.html', `<!doctype html>
   <script src="${assetUrl('/b612.js')}" defer></script>
   <script src="${assetUrl('/ambience.js')}" defer></script>
   <script src="${assetUrl('/blog.js')}" defer></script>
+  <script src="${assetUrl('/b612-space.js')}" defer></script>
+  <script src="${assetUrl('/b612-galaxy.js')}" defer></script>
   <script src="${assetUrl('/b612-steam.js')}" defer></script>
 </head>
 <body class="is-b612">
@@ -673,7 +675,7 @@ await write('b612/index.html', `<!doctype html>
       </a>
     </section>
 
-    <section class="b612-main shell" aria-label="Steam 游戏与成就馆">
+    <section class="b612-main" aria-label="Steam 游戏与成就馆">
       <div class="b612-vault" id="b612-vault"></div>
     </section>
   </main>

@@ -179,74 +179,159 @@
     });
   }
 
-  // ---------- 1. 总览 ----------
+  // ---------- 共用：海报、剧照、区块标题 ----------
+  const ART = 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/';
+  const artUrl = (g, key) => (g.art && g.art[key] ? `${ART}${g.appid}/${g.art[key]}` : '');
+  const Space = window.B612Space;
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  // 需要真实尺寸的特效，等区块放进页面后再启动
+  const mounts = [];
+
+  // 图片依次尝试几个地址，全部失败就显示游戏名
+  function chainImg(img, urls, game) {
+    const rest = urls.filter(Boolean);
+    img.addEventListener('error', () => {
+      const next = rest.shift();
+      img.removeAttribute('srcset');
+      if (next) { img.src = next; return; }
+      const parent = img.parentElement;
+      img.remove();
+      if (parent && !parent.querySelector('.b612-cover-fallback')) {
+        parent.prepend(el('span', { class: 'b612-cover-fallback', text: displayName(game) }));
+      }
+    });
+    img.src = rest.shift() || '';
+    return img;
+  }
+  function makePoster(game, sizes) {
+    const one = artUrl(game, 'poster'), two = artUrl(game, 'poster2x');
+    const img = el('img', { alt: '', loading: 'lazy', decoding: 'async', width: 300, height: 450 });
+    if (one && two) { img.sizes = sizes; img.srcset = `${one} 300w, ${two} 600w`; }
+    return chainImg(img, [one, game.headerImg, game.fallbackImg], game);
+  }
+  const makeBackdrop = (game, cls) => chainImg(
+    el('img', { class: cls, alt: '', loading: 'lazy', decoding: 'async' }),
+    [artUrl(game, 'hero'), game.headerImg, game.fallbackImg], game
+  );
+
+  function secHead(title, sub, side) {
+    return el('div', { class: 'b612-sec-head' },
+      el('div', { class: 'b612-sec-text' },
+        el('h2', { class: 'b612-sec-title', text: title }),
+        sub ? (sub instanceof Node ? sub : el('p', { class: 'b612-sec-sub', text: sub })) : null
+      ),
+      side
+    );
+  }
+
+  // 竖版海报卡：最近游玩和游戏库共用
+  function posterCard(g, { sizes, meta, badge, index = 0 }) {
+    const hasAch = g.achTotal > 0;
+    const tags = (g.tags || []).slice(0, 3);
+    const attrs = {
+      class: `b612-poster b612-tilt${hasAch ? ' is-clickable' : ''}${g.perfect ? ' is-perfect' : ''}`,
+      style: `--i:${Math.min(index, 14)}`,
+    };
+    if (hasAch) { attrs.type = 'button'; attrs.onclick = () => openModal(g); }
+    return el(hasAch ? 'button' : 'article', attrs,
+      el('div', { class: 'b612-poster-art' },
+        makePoster(g, sizes),
+        g.perfect ? el('span', { class: 'b612-foil', 'aria-hidden': 'true' }) : null,
+        el('span', { class: 'b612-glare', 'aria-hidden': 'true' }),
+        badge || null,
+        el('div', { class: 'b612-poster-over', 'aria-hidden': 'true' },
+          tags.length ? el('span', { text: tags.join(' · ') }) : null,
+          g.hours > 0 ? el('span', { text: `累计 ${fmtHours(g.hours)}` }) : null,
+          hasAch ? el('b', { text: '打开成就图鉴' }) : null
+        )
+      ),
+      el('div', { class: 'b612-poster-info' },
+        el('h3', { class: 'b612-poster-title', text: displayName(g), title: displayName(g) }),
+        el('p', { class: 'b612-poster-meta' }, ...meta),
+        hasAch ? el('div', { class: `b612-progress${g.perfect ? ' is-perfect' : ''}` },
+          el('i', { style: `width:${Math.min(100, g.achPct)}%` })
+        ) : null
+      )
+    );
+  }
+
+  // ---------- 1. 总览：每个已解锁成就是一颗光点 ----------
   function renderOverview() {
     const s = data.summary || {};
     const p = data.profile || {};
-    const profileRow = el('div', { class: 'b612-profile-row' },
+    const total = s.totalAchievements || 0;
+
+    const canvas = el('canvas', { class: 'b612-swarm-canvas', 'aria-hidden': 'true' });
+    const tip = el('div', { class: 'b612-swarm-tip', hidden: true });
+    const stage = el('div', { class: 'b612-swarm' },
+      canvas,
+      tip,
+      el('div', { class: 'b612-swarm-text' },
+        el('p', { class: 'b612-swarm-number', text: String(total) }),
+        el('p', { class: 'b612-swarm-caption', text: `${total} 个成就，每一颗光点都是其中之一` }),
+        el('p', { class: 'b612-swarm-key' },
+          el('span', { class: 'is-legend', text: '极稀有' }),
+          el('span', { class: 'is-epic', text: '稀有' }),
+          el('span', { class: 'is-rare', text: '少见' })
+        )
+      )
+    );
+
+    mounts.push(() => {
+      const items = [];
+      for (const g of data.games) for (const a of g.achievements || []) if (a.unlocked) items.push({ g, a, tier: tierOf(a.percent) });
+      items.sort((x, y) => (x.a.unlockTime || 0) - (y.a.unlockTime || 0));
+      const ok = Space && Space.swarm({
+        stage, canvas, items, label: String(total),
+        onPick: (it) => openModal(it.g, it.a.id),
+        onHover: (it, x, y) => {
+          tip.hidden = !it;
+          if (!it) return;
+          tip.replaceChildren(
+            makeAchIcon(it.a.icon, 'b612-swarm-icon'),
+            el('div', null,
+              el('strong', { text: it.a.name }),
+              el('span', { text: `${displayName(it.g)}${it.a.percent > 0 ? ` · 全球 ${it.a.percent}%` : ''}` })
+            )
+          );
+          const w = stage.clientWidth, tw = tip.offsetWidth;
+          tip.style.transform = `translate(${Math.max(8, Math.min(w - tw - 8, x - tw / 2)).toFixed(0)}px, ${(y > 90 ? y - tip.offsetHeight - 16 : y + 18).toFixed(0)}px)`;
+        },
+      });
+      if (!ok) stage.classList.add('is-plain');
+    });
+
+    const stat = (label, value, sub, extra = {}) => el('div', { class: 'b612-stat' },
+      el('div', { class: 'b612-stat-label', text: label }),
+      el('div', { class: 'b612-stat-val', 'data-count-to': value, 'data-decimals': '0', ...extra, text: extra.text || String(value) }),
+      el('div', { class: 'b612-stat-sub', text: sub })
+    );
+    const hours = Number(s.totalHours) || 0;
+
+    const foot = el('div', { class: 'b612-overview-foot' },
       el('div', { class: 'b612-profile' },
         p.avatar ? el('img', { class: 'b612-avatar', src: p.avatar, alt: `${p.name || 'QIYU'} 的 Steam 头像`, loading: 'lazy' }) : null,
         el('div', { class: 'b612-profile-meta' },
-          el('p', { class: 'b612-profile-name' },
-            el('span', { text: p.name || 'QIYU' }),
-            el('a', {
-              class: 'b612-steam-pill',
-              href: p.profileUrl || 'https://steamcommunity.com/profiles/76561199012940151/',
-              target: '_blank',
-              rel: 'noopener',
-              text: 'Steam 主页 ↗',
-            })
-          ),
+          el('p', { class: 'b612-profile-name', text: p.name || 'QIYU' }),
           el('p', { class: 'b612-profile-sub' },
-            el('span', { text: '每一款认真玩过的游戏，都是星海里点亮的一颗小行星。' })
+            el('a', {
+              href: p.profileUrl || 'https://steamcommunity.com/profiles/76561199012940151/',
+              target: '_blank', rel: 'noopener', text: 'Steam 主页 ↗',
+            }),
+            data.updatedAt ? el('span', { text: `同步于 ${fmtUpdated(data.updatedAt)}` }) : null
           )
         )
       ),
-      el('div', { class: 'b612-overview-actions' },
-        data.updatedAt ? el('span', { class: 'b612-updated', text: `星图同步于 ${fmtUpdated(data.updatedAt)}` }) : null
-      )
-    );
-
-    const achSub = s.totalPossibleAchievements > 0
-      ? `已收录 ${s.totalPossibleAchievements} 个成就`
-      : '暂无成就数据';
-    const gamesSub = s.totalGames > s.playedGames
-      ? `Steam 库共 ${s.totalGames} 款`
-      : `已记录 ${s.playedGames || 0} 款`;
-    const hoursSub = s.recentHours > 0
-      ? `近两周 ${fmtHoursShort(s.recentHours)}`
-      : '按公开游戏统计';
-
-    const stats = el('div', { class: 'b612-stats' },
-      el('div', { class: 'b612-stat b612-spot-card is-gold' },
-        el('div', { class: 'b612-stat-label', text: '✦ 已解锁成就' }),
-        el('div', { class: 'b612-stat-val', 'data-count-to': s.totalAchievements || 0, 'data-decimals': '0', text: String(s.totalAchievements || 0) }),
-        el('div', { class: 'b612-stat-sub', text: achSub })
-      ),
-      el('div', { class: 'b612-stat b612-spot-card' },
-        el('div', { class: 'b612-stat-label', text: '♛ 100% 全成就' }),
-        el('div', { class: 'b612-stat-val', 'data-count-to': s.perfectGamesCount || 0, 'data-decimals': '0', text: String(s.perfectGamesCount || 0) }),
-        el('div', { class: 'b612-stat-sub', text: `${s.gamesWithAchievements || 0} 款含成就记录` })
-      ),
-      el('div', { class: 'b612-stat b612-spot-card' },
-        el('div', { class: 'b612-stat-label', text: '◉ 已同步游戏' }),
-        el('div', { class: 'b612-stat-val', 'data-count-to': s.playedGames || 0, 'data-decimals': '0', text: String(s.playedGames || 0) }),
-        el('div', { class: 'b612-stat-sub', text: gamesSub })
-      ),
-      el('div', { class: 'b612-stat b612-spot-card' },
-        el('div', { class: 'b612-stat-label', text: '◷ 累计游玩时长' }),
-        el('div', {
-          class: 'b612-stat-val',
-          'data-count-to': Number(s.totalHours) || 0,
-          'data-decimals': Number.isInteger(Number(s.totalHours) || 0) ? '0' : '1',
-          'data-suffix': 'h',
-          text: fmtHoursShort(s.totalHours),
+      el('div', { class: 'b612-stats' },
+        stat('累计游玩', hours, s.recentHours > 0 ? `近两周 ${fmtHoursShort(s.recentHours)}` : '按公开游戏统计', {
+          'data-decimals': Number.isInteger(hours) ? '0' : '1', 'data-suffix': 'h', text: fmtHoursShort(hours),
         }),
-        el('div', { class: 'b612-stat-sub', text: hoursSub })
+        stat('玩过的游戏', s.playedGames || 0, s.totalGames > s.playedGames ? `Steam 库共 ${s.totalGames} 款` : '全部已记录'),
+        stat('100% 全成就', s.perfectGamesCount || 0, `${s.gamesWithAchievements || 0} 款含成就记录`)
       )
     );
 
-    return el('section', { id: 'b612-overview', class: 'b612-overview b612-spot-card', 'aria-label': 'Steam 星海总览' }, profileRow, stats);
+    return el('section', { id: 'b612-overview', class: 'b612-overview', 'aria-label': 'Steam 星海总览' }, stage, foot);
   }
 
   // ---------- 1.1 个人星格档案（从全部已解锁成就与时长实时计算） ----------
@@ -675,12 +760,12 @@
 
     const dnaItems = [
       el('div', { class: 'b612-dna-item is-contrast' },
-        el('span', { class: 'b612-dna-k', text: '⚔ 硬核 × 治愈反差' }),
+        el('span', { class: 'b612-dna-k', text: '硬核 × 治愈反差' }),
         el('strong', { class: 'b612-dna-v', text: `${ps.soulHours}h vs ${ps.cozyHours}h` }),
         el('span', { class: 'b612-dna-s', text: '类魂硬核 vs 种田治愈' })
       ),
       el('div', { class: 'b612-dna-item is-focus' },
-        el('span', { class: 'b612-dna-k', text: '✦ 深情专一指数' }),
+        el('span', { class: 'b612-dna-k', text: '深情专一指数' }),
         el('strong', { class: 'b612-dna-v', text: `${ps.top3Share}%` }),
         el('span', { class: 'b612-dna-s', text: `Top 3：${ps.top3.map((g) => displayName(g).split(/[：—]/)[0]).join(' · ')}` })
       ),
@@ -690,7 +775,7 @@
             class: 'b612-dna-item is-clickable is-origin',
             onclick: () => openGameById(ps.firstAch.appid),
           },
-            el('span', { class: 'b612-dna-k', text: '✧ 第一颗点亮的星' }),
+            el('span', { class: 'b612-dna-k', text: '第一颗点亮的星' }),
             el('strong', { class: 'b612-dna-v', text: ps.firstAch.date }),
             el('span', { class: 'b612-dna-s', text: `${ps.firstAch.gameName} · 「${ps.firstAch.name}」` })
           )
@@ -701,7 +786,7 @@
             class: 'b612-dna-item is-clickable is-peak',
             onclick: () => openGameById(ps.peakDay.topAppId),
           },
-            el('span', { class: 'b612-dna-k', text: '★ 单日最高光' }),
+            el('span', { class: 'b612-dna-k', text: '单日最高光' }),
             el('strong', { class: 'b612-dna-v', text: `${ps.peakDay.count} 个成就` }),
             el('span', { class: 'b612-dna-s', text: `${ps.peakDay.date} · 主力 ${ps.peakDay.topGameName}` })
           )
@@ -723,7 +808,7 @@
         el('div', { class: 'b612-dna-head' },
           el('div', { class: 'b612-dna-head-main' },
             el('div', { class: 'b612-dna-eyebrow' },
-              el('span', { class: 'b612-dna-chip', text: '✦ B-612 专属星格档案' }),
+              el('span', { class: 'b612-dna-chip', text: 'B-612 专属星格档案' }),
               el('span', { class: 'b612-dna-clock-chip', text: `常出没 · ${String(ps.peakHour).padStart(2, '0')}:00（${clockTag}）` }),
               ps.maxStreak > 0 ? el('span', { class: 'b612-dna-streak-chip', text: `${ps.activeDays} 天点亮星海 · 最长连燃 ${ps.maxStreak} 天` }) : null
             ),
@@ -760,60 +845,58 @@
     return card;
   }
 
-  // ---------- 1.2 本命星辰（最喜欢 / 曾经最喜欢） ----------
+  // ---------- 1.2 本命星辰（最喜欢 / 曾经最喜欢）：整幅剧照 ----------
   function renderFavorites() {
     const favs = Array.isArray(data.favorites) ? data.favorites : [];
     const items = favs.map((f) => ({ meta: f, game: data.games.find((g) => g.appid === f.appid) })).filter((x) => x.game);
     if (!items.length) return null;
 
-    const head = el('div', { class: 'b612-sec-head' },
-      el('h2', { class: 'b612-sec-title' },
-        svgIcon('<path d="M10 2.4l2.2 4.9 5.3.5-4 3.5 1.2 5.2L10 13.7l-4.7 2.8 1.2-5.2-4-3.5 5.3-.5Z"/>'),
-        el('span', { text: '本命星辰' })
-      ),
-      data.favoritesNote ? el('p', { class: 'b612-sec-sub', text: data.favoritesNote }) : null
-    );
-
-    const grid = el('div', { class: 'b612-fav-grid' },
+    const list = el('div', { class: 'b612-saga-list' },
       ...items.map(({ meta, game: g }) => {
         const hasAch = g.achTotal > 0;
-        const name = displayName(g);
-        const tagNodes = (g.tags || []).slice(0, 4).map((t) => el('span', { class: 'b612-mini-tag', text: t }));
-        return el('button', {
+        const node = el('button', {
           type: 'button',
-          class: 'b612-fav-card b612-spot-card',
+          class: `b612-saga${g.perfect ? ' is-perfect' : ''}`,
           onclick: () => { if (hasAch) openModal(g); },
         },
-          el('img', { class: 'b612-fav-bg', src: g.headerImg, alt: '', loading: 'lazy', decoding: 'async' }),
-          el('div', { class: 'b612-fav-inner' },
-            el('div', { class: 'b612-fav-top' },
-              el('span', { class: 'b612-fav-badge', text: `✦ ${meta.badge || '最喜欢'}` }),
-              g.hours > 0 ? el('span', { class: 'b612-fav-hours', text: fmtHours(g.hours) }) : null
-            ),
-            el('h3', { class: 'b612-fav-title', text: name }),
-            meta.quote ? el('p', { class: 'b612-fav-quote', text: meta.quote }) : null,
-            hasAch ? el('div', { class: 'b612-fav-progress-row' },
-              el('div', { class: `b612-progress${g.perfect ? ' is-perfect' : ''}` },
-                el('i', { style: `width:${Math.min(100, g.achPct)}%` })
+          el('div', { class: 'b612-saga-scene' }, makeBackdrop(g, 'b612-saga-bg')),
+          el('div', { class: 'b612-saga-inner' },
+            el('div', { class: 'b612-saga-poster' }, makePoster(g, '220px'), g.perfect ? el('span', { class: 'b612-foil', 'aria-hidden': 'true' }) : null),
+            el('div', { class: 'b612-saga-text' },
+              el('p', { class: 'b612-saga-badge', text: meta.badge || '最喜欢' }),
+              el('h3', { class: 'b612-saga-title', text: displayName(g) }),
+              meta.quote ? el('p', { class: 'b612-saga-quote', text: meta.quote }) : null,
+              el('div', { class: 'b612-saga-facts' },
+                g.hours > 0 ? el('span', null, el('strong', { text: fmtHoursShort(g.hours) }), '游玩') : null,
+                hasAch ? el('span', null, el('strong', { text: `${g.achUnlocked}/${g.achTotal}` }), `成就 ${g.achPct}%`) : null
               ),
-              el('span', { class: 'b612-fav-ach', text: `${g.achUnlocked}/${g.achTotal} · ${g.achPct}%` })
-            ) : null,
-            tagNodes.length ? el('div', { class: 'b612-card-tags' }, ...tagNodes) : null
+              hasAch ? el('div', { class: `b612-progress${g.perfect ? ' is-perfect' : ''}` },
+                el('i', { style: `width:${Math.min(100, g.achPct)}%` })
+              ) : null
+            )
           )
         );
+        if (!calm.matches && !window.matchMedia('(pointer: coarse)').matches) {
+          node.addEventListener('pointermove', (e) => {
+            const r = node.getBoundingClientRect();
+            node.style.setProperty('--px', ((e.clientX - r.left) / r.width - 0.5).toFixed(3));
+            node.style.setProperty('--py', ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
+          }, { passive: true });
+          node.addEventListener('pointerleave', () => { node.style.setProperty('--px', '0'); node.style.setProperty('--py', '0'); });
+        }
+        return node;
       })
     );
-
-    return el('section', { id: 'b612-favorites', class: 'b612-section', 'aria-label': '本命星辰' }, head, grid);
+    return el('section', { id: 'b612-favorites', class: 'b612-section', 'aria-label': '本命星辰' }, secHead('本命星辰', '两段走了最久的旅程'), list);
   }
 
-  // ---------- 1.3 我的游戏星系（交互式 Canvas 星座图） ----------
+  // ---------- 1.3 我的游戏星系（3D 银河，画面在 b612-galaxy.js） ----------
   const CLUSTERS = [
-    { key: 'openworld', label: '开放世界 · RPG', short: '开放世界', color: '#f4ca6c', rgb: '244,202,108', cx: 0.27, cy: 0.34, re: /开放世界|角色扮演|奇幻|黑暗奇幻|神话|中世纪|史诗|魔幻/i },
-    { key: 'action', label: '动作 · 魂系', short: '动作魂系', color: '#ff8a6b', rgb: '255,138,107', cx: 0.72, cy: 0.30, re: /类魂|动作|低容错|困难|砍杀|战斗|格斗|射击/i },
-    { key: 'sim', label: '模拟 · 种田经营', short: '模拟经营', color: '#6ee6c2', rgb: '110,230,194', cx: 0.23, cy: 0.74, re: /农场|生活模拟|模拟|管理|建造|放松|休闲|养成|温馨|烹饪/i },
-    { key: 'story', label: '剧情 · 解谜叙事', short: '剧情解谜', color: '#c5a2ff', rgb: '197,162,255', cx: 0.51, cy: 0.58, re: /剧情|解谜|指向点击|视觉小说|选择取向|多结局|氛围|悬疑|恐怖|侦探|叙事/i },
-    { key: 'rogue', label: '肉鸽 · 独立冒险', short: '肉鸽独立', color: '#78ccff', rgb: '120,204,255', cx: 0.78, cy: 0.71, re: /Rogue|肉鸽|独立|银河恶魔城|像素|平台|冒险|地下城/i },
+    { key: 'openworld', short: '开放世界', rgb: '244,202,108', re: /开放世界|角色扮演|奇幻|黑暗奇幻|神话|中世纪|史诗|魔幻/i },
+    { key: 'action', short: '动作魂系', rgb: '255,138,107', re: /类魂|动作|低容错|困难|砍杀|战斗|格斗|射击/i },
+    { key: 'sim', short: '模拟经营', rgb: '110,230,194', re: /农场|生活模拟|模拟|管理|建造|放松|休闲|养成|温馨|烹饪/i },
+    { key: 'story', short: '剧情解谜', rgb: '197,162,255', re: /剧情|解谜|指向点击|视觉小说|选择取向|多结局|氛围|悬疑|恐怖|侦探|叙事/i },
+    { key: 'rogue', short: '肉鸽独立', rgb: '120,204,255', re: /Rogue|肉鸽|独立|银河恶魔城|像素|平台|冒险|地下城/i },
   ];
 
   function classifyCluster(g) {
@@ -836,617 +919,95 @@
   }
 
   function renderGalaxy(ps) {
+    if (!window.B612Galaxy || !Space || data.games.length < 6) return null;
     const favIds = new Set((data.favorites || []).map((f) => f.appid));
-    const pool = data.games
-      .slice()
-      .sort((a, b) => (b.hours || 0) - (a.hours || 0) || (b.achUnlocked || 0) - (a.achUnlocked || 0))
-      .slice(0, 72);
-    if (pool.length < 6) return null;
+    const pool = data.games.slice().sort((a, b) => (b.hours || 0) - (a.hours || 0) || (b.achUnlocked || 0) - (a.achUnlocked || 0));
+    const shortName = (g) => {
+      const n = displayName(g).split(/[：—:]/)[0].trim();
+      return n.length > 14 ? `${n.slice(0, 13)}…` : n;
+    };
+    const nodes = pool.map((g) => ({
+      g,
+      cluster: classifyCluster(g),
+      seed: hashNum(g.appid + 17),
+      seed2: hashNum(g.appid + 41),
+      spin: 5 + hashNum(g.appid + 7) * 8,
+      short: shortName(g),
+      firstT: ps.gameFirstUnlock.get(g.appid) || g.lastPlayed || 0,
+      isFav: favIds.has(g.appid),
+    }));
 
-    const head = el('div', { class: 'b612-sec-head' },
-      el('h2', { class: 'b612-sec-title' },
-        svgIcon('<circle cx="10" cy="10" r="2"/><circle cx="4.5" cy="6.2" r="1.3"/><circle cx="15.4" cy="6.8" r="1.4"/><circle cx="14" cy="15" r="1.2"/><circle cx="5.4" cy="14.6" r="1.1"/><path d="M5.7 7l3 2.1M11.7 9.3l2.6-1.9M11.1 11.6l2.1 2.4M8.5 11.3l-2.3 2.4"/>'),
-        el('span', { text: '我的游戏星系' })
-      ),
-      el('p', { class: 'b612-sec-sub', text: '越常玩的游戏星辰越亮；光环与微卫星代表 100% 全成就，可缩放拖拽漫游' })
-    );
+    let view = null;
+    let mode = 'cluster';
+    const call = (name, ...args) => { if (view) view[name](...args); };
+    const press = (btn, cls) => btn.parentElement.querySelectorAll(cls).forEach((b) => {
+      const on = b === btn;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
 
-    let activeCluster = 'all';
-    let layoutMode = 'cluster'; // 'cluster' | 'spiral'
-    const cam = { cx: 0.5, cy: 0.5, zoom: 1, tcx: 0.5, tcy: 0.5, tzoom: 1 };
+    const filterBtns = [['all', '全部'], ...CLUSTERS.map((c) => [c.key, c.short, c.rgb]), ['perfect', '全成就']]
+      .map(([k, label, rgb]) => el('button', {
+        type: 'button',
+        class: `b612-chip${k === 'all' ? ' is-active' : ''}`,
+        'aria-pressed': String(k === 'all'),
+        onclick: (e) => { press(e.currentTarget, '.b612-chip'); call('setFilter', k); },
+      }, rgb ? el('i', { class: 'b612-chip-dot', style: `background:rgb(${rgb})` }) : null, label));
+    const modeBtns = [['cluster', '按类型'], ['time', '按时间']].map(([k, label]) => el('button', {
+      type: 'button',
+      class: `b612-sort${k === mode ? ' is-active' : ''}`,
+      'aria-pressed': String(k === mode),
+      text: label,
+      onclick: (e) => {
+        if (mode === k) return;
+        mode = k;
+        press(e.currentTarget, '.b612-sort');
+        filterBtns[0].parentElement.querySelectorAll('.b612-chip').forEach((b, i) => { b.classList.toggle('is-active', !i); b.setAttribute('aria-pressed', String(!i)); });
+        call('setFilter', 'all');
+        call('setMode', k);
+      },
+    }));
 
     const stage = el('div', { class: 'b612-galaxy-stage' });
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const canvas = document.createElement('canvas');
-    canvas.className = 'b612-galaxy-canvas';
-    canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', '交互式 Steam 游戏星座图');
-    const tip = el('div', { class: 'b612-galaxy-tip', hidden: true });
-    const hint = el('div', { class: 'b612-galaxy-hint', text: '拖拽漫游 · 双击聚焦 · 点击星辰查看图鉴' });
-
-    function setZoomTarget(z, fx = cam.tcx, fy = cam.tcy) {
-      const clamped = Math.max(0.88, Math.min(3.5, z));
-      cam.tzoom = clamped;
-      if (clamped <= 1.02) {
-        cam.tcx = 0.5;
-        cam.tcy = 0.5;
-      } else {
-        cam.tcx = Math.max(0.14, Math.min(0.86, fx));
-        cam.tcy = Math.max(0.14, Math.min(0.86, fy));
-      }
-      stage.classList.toggle('is-zoomed', cam.tzoom > 1.04);
-      if (reduceMotion.matches) {
-        cam.cx = cam.tcx; cam.cy = cam.tcy; cam.zoom = cam.tzoom;
-        drawOnce();
-      }
-    }
-
-    const hud = el('div', { class: 'b612-galaxy-hud', role: 'group', 'aria-label': '星系镜头控制' },
-      el('button', { type: 'button', class: 'b612-hud-btn', 'aria-label': '放大星系', text: '+', onclick: () => setZoomTarget(cam.tzoom * 1.38) }),
-      el('button', { type: 'button', class: 'b612-hud-btn', 'aria-label': '缩小星系', text: '−', onclick: () => setZoomTarget(cam.tzoom / 1.38) }),
-      el('button', { type: 'button', class: 'b612-hud-btn is-reset', 'aria-label': '复位视角', text: '复位', onclick: () => setZoomTarget(1, 0.5, 0.5) })
-    );
-    stage.append(canvas, hint, hud, tip);
-
-    const filterBtns = [
-      ['all', '全部星系'],
-      ...CLUSTERS.map((c) => [c.key, c.short]),
-      ['perfect', '♛ 全成就'],
-    ].map(([k, label]) => el('button', {
-      type: 'button',
-      class: `b612-chip${activeCluster === k ? ' is-active' : ''}`,
-      'aria-pressed': String(activeCluster === k),
-      text: label,
-      onclick: (e) => {
-        activeCluster = k;
-        e.currentTarget.parentElement.querySelectorAll('.b612-chip').forEach((b) => {
-          const on = b === e.currentTarget;
-          b.classList.toggle('is-active', on);
-          b.setAttribute('aria-pressed', String(on));
-        });
-        hovered = null;
-        tip.hidden = true;
-        if (layoutMode === 'cluster' && k !== 'all' && k !== 'perfect') {
-          const targetCluster = CLUSTERS.find((c) => c.key === k);
-          if (targetCluster) setZoomTarget(1.72, targetCluster.cx, targetCluster.cy);
-        } else {
-          setZoomTarget(1, 0.5, 0.5);
-        }
-        drawOnce();
-      },
-    }));
-
-    const modeBtns = [
-      ['cluster', '星云分群'],
-      ['spiral', '时光银河'],
-    ].map(([k, label]) => el('button', {
-      type: 'button',
-      class: `b612-sort${layoutMode === k ? ' is-active' : ''}`,
-      'aria-pressed': String(layoutMode === k),
-      text: label,
-      onclick: (e) => {
-        if (layoutMode === k) return;
-        layoutMode = k;
-        e.currentTarget.parentElement.querySelectorAll('.b612-sort').forEach((b) => {
-          const on = b === e.currentTarget;
-          b.classList.toggle('is-active', on);
-          b.setAttribute('aria-pressed', String(on));
-        });
-        applyLayoutTargets();
-        setZoomTarget(1, 0.5, 0.5);
-        if (reduceMotion.matches) {
-          for (const n of nodes) { n.nx = n.tx; n.ny = n.ty; }
-          drawOnce();
-        }
-      },
-    }));
-
-    const legend = el('div', { class: 'b612-galaxy-legend' },
-      ...CLUSTERS.map((c) => el('span', { class: 'b612-legend-item' },
-        el('i', { style: `background:${c.color};box-shadow:0 0 8px ${c.color}` }),
-        el('span', { text: c.label })
-      )),
-      el('span', { class: 'b612-legend-item' },
-        el('span', { class: 'b612-legend-ring', 'aria-hidden': 'true' }),
-        el('span', { text: '100% 全成就星环与微卫星' })
+    const wrap = el('div', { class: 'b612-galaxy-wrap' },
+      stage,
+      el('div', { class: 'b612-galaxy-bar' },
+        el('div', { class: 'b612-chip-group', role: 'group', 'aria-label': '筛选星系' }, ...filterBtns),
+        el('div', { class: 'b612-galaxy-side' },
+          el('div', { class: 'b612-galaxy-modes', role: 'group', 'aria-label': '银河排列方式' }, ...modeBtns),
+          el('div', { class: 'b612-galaxy-modes', role: 'group', 'aria-label': '镜头控制' },
+            el('button', { type: 'button', class: 'b612-hud-btn', 'aria-label': '放大', text: '+', onclick: () => call('zoomBy', 1.35) }),
+            el('button', { type: 'button', class: 'b612-hud-btn', 'aria-label': '缩小', text: '−', onclick: () => call('zoomBy', 1 / 1.35) }),
+            el('button', { type: 'button', class: 'b612-hud-btn', 'aria-label': '复位视角', text: '复位', onclick: () => call('reset') })
+          )
+        )
       )
     );
 
-    const panel = el('div', { class: 'b612-panel b612-spot-card b612-galaxy-panel' },
-      el('div', { class: 'b612-galaxy-bar' },
-        el('div', { class: 'b612-chip-group', role: 'group', 'aria-label': '筛选星系' }, ...filterBtns),
-        el('div', { class: 'b612-galaxy-modes', role: 'group', 'aria-label': '星图布局模式' }, ...modeBtns)
-      ),
-      stage,
-      legend
-    );
-
-    // 确定性布置节点（星云分群 + 时光螺旋双坐标）
-    const grouped = new Map(CLUSTERS.map((c) => [c.key, []]));
-    for (const g of pool) {
-      const c = classifyCluster(g);
-      grouped.get(c.key).push(g);
-    }
-    const nodes = [];
-    const maxH = Math.max(1, pool[0].hours || 1);
-    for (const c of CLUSTERS) {
-      const list = grouped.get(c.key) || [];
-      list.forEach((g, idx) => {
-        const angle = idx * 2.39996 + hashNum(g.appid) * 0.9;
-        const spread = idx === 0 ? 0.015 : 0.042 + Math.sqrt(idx) * 0.033;
-        const cxPos = Math.max(0.06, Math.min(0.94, c.cx + Math.cos(angle) * spread * 1.18));
-        const cyPos = Math.max(0.11, Math.min(0.89, c.cy + Math.sin(angle) * spread * 0.92));
-        const rBase = 3.2 + Math.sqrt((g.hours || 0) / maxH) * 9.8;
-        const firstT = (ps && ps.gameFirstUnlock && ps.gameFirstUnlock.get(g.appid)) || g.lastPlayed || 0;
-        nodes.push({
-          g,
-          cluster: c,
-          cxPos,
-          cyPos,
-          sxPos: 0.5,
-          syPos: 0.5,
-          nx: cxPos,
-          ny: cyPos,
-          tx: cxPos,
-          ty: cyPos,
-          firstT,
-          r: rBase,
-          phase: hashNum(g.appid + 17) * Math.PI * 2,
-          speed: 0.7 + hashNum(g.appid + 41) * 1.1,
-          isFav: favIds.has(g.appid),
-          x: 0,
-          y: 0,
-        });
-      });
-    }
-
-    // 计算时光银河双旋臂坐标（旧作靠近暖金星核，新作向外延展）
-    const chronoNodes = nodes.slice().sort((a, b) => (a.firstT || 9e12) - (b.firstT || 9e12) || (b.g.hours || 0) - (a.g.hours || 0));
-    chronoNodes.forEach((n, idx) => {
-      const ratio = chronoNodes.length > 1 ? idx / (chronoNodes.length - 1) : 0;
-      const arm = idx % 2 === 0 ? 0 : Math.PI;
-      const theta = arm + ratio * Math.PI * 3.1 + (hashNum(n.g.appid + 7) - 0.5) * 0.24;
-      const rad = 0.06 + Math.pow(ratio, 0.85) * 0.36;
-      n.sxPos = Math.max(0.06, Math.min(0.94, 0.5 + Math.cos(theta) * rad * 1.18));
-      n.syPos = Math.max(0.09, Math.min(0.91, 0.5 + Math.sin(theta) * rad * 0.94));
-    });
-
-    function applyLayoutTargets() {
-      for (const n of nodes) {
-        n.tx = layoutMode === 'spiral' ? n.sxPos : n.cxPos;
-        n.ty = layoutMode === 'spiral' ? n.syPos : n.cyPos;
-      }
-    }
-    applyLayoutTargets();
-
-    // 同星系按主星串成星座连线（前 8 颗）
-    const edges = [];
-    for (const c of CLUSTERS) {
-      const cn = nodes.filter((n) => n.cluster.key === c.key).slice(0, 8);
-      for (let i = 1; i < cn.length; i++) {
-        let nearest = cn[0];
-        let bestD = Infinity;
-        for (let j = 0; j < i; j++) {
-          const d = Math.hypot(cn[i].cxPos - cn[j].cxPos, cn[i].cyPos - cn[j].cyPos);
-          if (d < bestD) { bestD = d; nearest = cn[j]; }
-        }
-        edges.push([nearest, cn[i], c, i * 0.37]);
-      }
-    }
-    // 背景微星
-    const bgStars = Array.from({ length: 140 }, (_, i) => ({
-      x: hashNum(i * 3.1 + 1),
-      y: hashNum(i * 5.7 + 2),
-      r: 0.5 + hashNum(i * 7.3) * 1.4,
-      p: hashNum(i * 11.1) * Math.PI * 2,
-      s: 0.5 + hashNum(i * 2.9) * 1.5,
-    }));
-
-    // 偶尔划过的细流星
-    let meteor = null;
-    let nextMeteorAt = 4.5;
-
-    const ctx = canvas.getContext('2d');
-    let w = 0, h = 0, dpr = 1, raf = 0, visible = false, hovered = null;
-    let dragging = false, dragMoved = false, dragStartX = 0, dragStartY = 0, dragCamX = 0.5, dragCamY = 0.5;
-
-    const worldToScreen = (wx, wy) => [
-      (wx - cam.cx) * w * cam.zoom + w * 0.5,
-      (wy - cam.cy) * h * cam.zoom + h * 0.5,
-    ];
-    const screenToWorld = (sx, sy) => [
-      cam.cx + (sx - w * 0.5) / (w * cam.zoom),
-      cam.cy + (sy - h * 0.5) / (h * cam.zoom),
-    ];
-
-    function resize() {
-      const rect = stage.getBoundingClientRect();
-      w = Math.max(260, rect.width);
-      h = Math.max(260, rect.height);
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-      drawFrame(performance.now() / 1000);
-    }
-
-    const matchesFilter = (n) => {
-      if (activeCluster === 'all') return true;
-      if (activeCluster === 'perfect') return n.g.perfect;
-      return n.cluster.key === activeCluster;
-    };
-
-    function drawFrame(t) {
-      if (!ctx || !w || !h) return;
-      // 平滑插值镜头和布局坐标
-      const lerp = reduceMotion.matches ? 1 : 0.12;
-      cam.cx += (cam.tcx - cam.cx) * lerp;
-      cam.cy += (cam.tcy - cam.cy) * lerp;
-      cam.zoom += (cam.tzoom - cam.zoom) * lerp;
-      for (const n of nodes) {
-        n.nx += (n.tx - n.nx) * (reduceMotion.matches ? 1 : 0.09);
-        n.ny += (n.ty - n.ny) * (reduceMotion.matches ? 1 : 0.09);
-      }
-
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
-
-      // 深空微光背景星云 / 螺旋星核
-      if (layoutMode === 'cluster') {
-        for (const c of CLUSTERS) {
-          const active = activeCluster === 'all' || activeCluster === c.key;
-          const [gx, gy] = worldToScreen(c.cx, c.cy);
-          const gr = Math.min(w, h) * 0.35 * cam.zoom;
-          const grad = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr);
-          grad.addColorStop(0, `rgba(${c.rgb}, ${active ? 0.16 : 0.03})`);
-          grad.addColorStop(0.55, `rgba(${c.rgb}, ${active ? 0.05 : 0.01})`);
-          grad.addColorStop(1, `rgba(${c.rgb}, 0)`);
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.arc(gx, gy, gr, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      } else {
-        const [gx, gy] = worldToScreen(0.5, 0.5);
-        const gr = Math.min(w, h) * 0.46 * cam.zoom;
-        const core = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr);
-        core.addColorStop(0, 'rgba(255,224,148,0.22)');
-        core.addColorStop(0.32, 'rgba(196,164,255,0.1)');
-        core.addColorStop(0.68, 'rgba(120,204,255,0.06)');
-        core.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = core;
-        ctx.beginPath();
-        ctx.arc(gx, gy, gr, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 同心纪年轨道环
-        const ringYears = [['2020', 0.12], ['2022', 0.22], ['2024', 0.31], ['2026', 0.41]];
-        ctx.font = '600 10.5px "PingFang SC","Microsoft YaHei",sans-serif';
-        ctx.textAlign = 'center';
-        for (const [yr, rr] of ringYears) {
-          ctx.strokeStyle = 'rgba(255,232,180,0.1)';
-          ctx.setLineDash([3, 5]);
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.ellipse(gx, gy, rr * 1.18 * w * cam.zoom, rr * 0.94 * h * cam.zoom, 0, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.fillStyle = 'rgba(239,197,106,0.48)';
-          ctx.fillText(yr, gx, gy - rr * 0.94 * h * cam.zoom - 5);
-        }
-      }
-
-      // 背景微星（带轻微视差）
-      for (const s of bgStars) {
-        const px = ((s.x - (cam.cx - 0.5) * 0.25) + 1) % 1;
-        const py = ((s.y - (cam.cy - 0.5) * 0.25) + 1) % 1;
-        const a = 0.16 + 0.36 * (0.5 + 0.5 * Math.sin(t * s.s + s.p));
-        ctx.fillStyle = `rgba(224,234,255,${a.toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(px * w, py * h, s.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // 偶尔划过的细流星
-      if (!reduceMotion.matches) {
-        if (!meteor && t > nextMeteorAt) {
-          meteor = {
-            x: 0.12 + Math.random() * 0.58,
-            y: 0.06 + Math.random() * 0.34,
-            vx: 0.32 + Math.random() * 0.14,
-            vy: 0.18 + Math.random() * 0.1,
-            t0: t,
-            dur: 0.85,
-          };
-          nextMeteorAt = t + 5.5 + Math.random() * 5;
-        }
-        if (meteor) {
-          const prog = (t - meteor.t0) / meteor.dur;
-          if (prog >= 1) meteor = null;
-          else {
-            const mx = (meteor.x + meteor.vx * prog) * w;
-            const my = (meteor.y + meteor.vy * prog) * h;
-            const len = 72;
-            const alpha = Math.sin(prog * Math.PI) * 0.65;
-            const mg = ctx.createLinearGradient(mx, my, mx - len * 0.86, my - len * 0.5);
-            mg.addColorStop(0, `rgba(255,244,206,${alpha.toFixed(3)})`);
-            mg.addColorStop(1, 'rgba(136,212,255,0)');
-            ctx.strokeStyle = mg;
-            ctx.lineWidth = 1.6;
-            ctx.beginPath();
-            ctx.moveTo(mx, my);
-            ctx.lineTo(mx - len * 0.86, my - len * 0.5);
-            ctx.stroke();
-          }
-        }
-      }
-
-      // 更新屏幕坐标
-      const drift = reduceMotion.matches ? 0 : 1;
-      for (const n of nodes) {
-        const [sx, sy] = worldToScreen(n.nx, n.ny);
-        n.x = sx + Math.sin(t * 0.45 * n.speed + n.phase) * 2.2 * drift;
-        n.y = sy + Math.cos(t * 0.38 * n.speed + n.phase) * 1.9 * drift;
-      }
-
-      // 星座连线 + 流动星光脉冲
-      if (layoutMode === 'cluster') {
-        for (const [a, b, c, phaseOff] of edges) {
-          const on = matchesFilter(a) && matchesFilter(b);
-          const hi = hovered && (hovered === a || hovered === b || hovered.cluster.key === c.key);
-          ctx.strokeStyle = `rgba(${c.rgb}, ${hi ? 0.5 : (on ? 0.2 : 0.04)})`;
-          ctx.lineWidth = hi ? 1.45 : 0.9;
-          ctx.beginPath();
-          ctx.moveTo(a.x, a.y);
-          ctx.lineTo(b.x, b.y);
-          ctx.stroke();
-
-          if (!reduceMotion.matches && (hi || (on && activeCluster !== 'all'))) {
-            const p = ((t * 0.36 + phaseOff) % 1);
-            const px = a.x + (b.x - a.x) * p;
-            const py = a.y + (b.y - a.y) * p;
-            ctx.fillStyle = `rgba(255,244,206,${hi ? 0.9 : 0.52})`;
-            ctx.beginPath();
-            ctx.arc(px, py, hi ? 2.1 : 1.5, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-
-        // 星云区域名水印
-        ctx.font = '600 11px "PingFang SC","Microsoft YaHei",sans-serif';
-        ctx.textAlign = 'center';
-        for (const c of CLUSTERS) {
-          const on = activeCluster === 'all' || activeCluster === c.key;
-          if (!on) continue;
-          const [wx, wy] = worldToScreen(c.cx, c.cy);
-          ctx.fillStyle = `rgba(${c.rgb}, 0.5)`;
-          ctx.fillText(c.short, wx, Math.max(18, wy - Math.min(w, h) * 0.2 * cam.zoom));
-        }
-      }
-
-      // 星辰本体
-      const placedLabels = [];
-      const zoomScale = Math.max(0.92, Math.min(1.45, Math.sqrt(cam.zoom)));
-      const sortedForDraw = nodes.slice().sort((a, b) => a.r - b.r);
-      for (const n of sortedForDraw) {
-        const on = matchesFilter(n);
-        const isHov = hovered === n;
-        const dim = hovered ? (isHov ? 1 : (hovered.cluster.key === n.cluster.key ? 0.85 : 0.25)) : (on ? 1 : 0.12);
-        const pulse = 0.88 + 0.12 * Math.sin(t * n.speed + n.phase);
-        const r = n.r * zoomScale * (isHov ? 1.32 : 1) * pulse;
-
-        // 外晕
-        const glowR = r * (n.isFav ? 4.4 : 3.2);
-        const gg = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, glowR);
-        gg.addColorStop(0, `rgba(${n.cluster.rgb}, ${(0.72 * dim).toFixed(3)})`);
-        gg.addColorStop(0.35, `rgba(${n.cluster.rgb}, ${(0.22 * dim).toFixed(3)})`);
-        gg.addColorStop(1, `rgba(${n.cluster.rgb}, 0)`);
-        ctx.fillStyle = gg;
-        ctx.beginPath();
-        ctx.arc(n.x, n.y, glowR, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 100% 全成就行星环 + 绕行微卫星
-        if (n.g.perfect) {
-          ctx.save();
-          ctx.translate(n.x, n.y);
-          ctx.rotate(-0.35);
-          const rx = r * 1.98, ry = r * 0.64;
-          ctx.strokeStyle = `rgba(255,232,162,${(0.78 * dim).toFixed(3)})`;
-          ctx.lineWidth = isHov ? 1.9 : 1.3;
-          ctx.beginPath();
-          ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-          ctx.stroke();
-          if (!reduceMotion.matches) {
-            const ang = t * 1.1 + n.phase;
-            ctx.fillStyle = `rgba(255,248,214,${(0.95 * dim).toFixed(3)})`;
-            ctx.beginPath();
-            ctx.arc(Math.cos(ang) * rx, Math.sin(ang) * ry, 1.85, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.restore();
-        }
-
-        // 本命星辰十字星芒
-        if (n.isFav) {
-          ctx.save();
-          ctx.translate(n.x, n.y);
-          ctx.strokeStyle = `rgba(255,244,204,${(0.82 * dim).toFixed(3)})`;
-          ctx.lineWidth = 1.4;
-          const fl = r * 2.55;
-          ctx.beginPath();
-          ctx.moveTo(-fl, 0); ctx.lineTo(fl, 0);
-          ctx.moveTo(0, -fl); ctx.lineTo(0, fl);
-          ctx.stroke();
-          ctx.restore();
-        }
-
-        // 星核
-        ctx.fillStyle = `rgba(255,248,228,${(0.95 * dim).toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(n.x, n.y, Math.max(1.8, r * 0.68), 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // 重点星辰标签（随缩放动态展开更多名字，自动避让）
-      const labelCap = w < 520 ? (cam.zoom > 1.4 ? 12 : 7) : (cam.zoom > 1.5 ? 26 : 14);
-      const labelCandidates = nodes
-        .filter((n) => matchesFilter(n) && (n.isFav || n.g.perfect || n.g.hours >= (cam.zoom > 1.5 ? 16 : 50) || hovered === n))
-        .sort((a, b) => (b === hovered ? 1 : 0) - (a === hovered ? 1 : 0) || (b.isFav ? 1 : 0) - (a.isFav ? 1 : 0) || (b.g.hours || 0) - (a.g.hours || 0))
-        .slice(0, labelCap);
-
-      ctx.font = '500 11.5px "PingFang SC","Microsoft YaHei",sans-serif';
-      ctx.textAlign = 'center';
-      for (const n of labelCandidates) {
-        if (n.x < 10 || n.x > w - 10 || n.y < 10 || n.y > h - 10) continue;
-        const baseName = displayName(n.g).split(/[：—]/)[0].trim();
-        const isAscii = /^[\x00-\x7f]+$/.test(baseName);
-        const cap = isAscii ? 18 : 10;
-        const text = baseName.length > cap ? `${baseName.slice(0, cap - 1).trim()}…` : baseName;
-        const tw = ctx.measureText(text).width + 10;
-        const lx = Math.max(tw / 2 + 8, Math.min(w - tw / 2 - 8, n.x));
-        const ly = n.y + n.r * zoomScale + 16;
-        if (ly > h - 10) continue;
-        const box = { l: lx - tw / 2, r: lx + tw / 2, t: ly - 12, b: ly + 4 };
-        if (n !== hovered && placedLabels.some((p) => box.l < p.r && box.r > p.l && box.t < p.b && box.b > p.t)) continue;
-        placedLabels.push(box);
-        ctx.fillStyle = n === hovered ? '#fff6d8' : 'rgba(232,240,255,0.84)';
-        ctx.fillText(text, lx, ly);
-      }
-    }
-
-    function drawOnce() { drawFrame(performance.now() / 1000); }
-
-    function updateTooltip(node) {
-      if (!node) { tip.hidden = true; return; }
-      const g = node.g;
-      const tags = (g.tags || []).slice(0, 3).map((t) => el('span', { class: 'b612-mini-tag', text: t }));
-      tip.replaceChildren(
-        el('div', { class: 'b612-tip-media' }, makeCoverImg(g, displayName(g))),
-        el('div', { class: 'b612-tip-body' },
-          el('div', { class: 'b612-tip-head' },
-            el('strong', { text: displayName(g) }),
-            g.perfect ? el('span', { class: 'b612-tip-gold', text: '♛ 100%' }) : null
+    const start = () => {
+      view = window.B612Galaxy.build({
+        el, stage, nodes, clusters: CLUSTERS,
+        onOpen: (g) => { if (g.achTotal > 0) openModal(g); else window.open(g.storeUrl, '_blank', 'noopener'); },
+        makeTip: (n) => [
+          el('div', { class: 'b612-tip-media' }, makeCoverImg(n.g)),
+          el('div', { class: 'b612-tip-body' },
+            el('strong', { text: displayName(n.g) }),
+            el('p', { text: `${fmtHoursShort(n.g.hours)}${n.g.achTotal > 0 ? ` · 成就 ${n.g.achUnlocked}/${n.g.achTotal}` : ' · 无成就统计'}` }),
+            el('p', { text: [n.cluster.short, n.firstT ? `${fmtDate(n.firstT)} 起` : ''].filter(Boolean).join(' · ') })
           ),
-          el('p', {
-            class: 'b612-tip-meta',
-            text: `${fmtHoursShort(g.hours)} · ${g.achTotal > 0 ? `成就 ${g.achUnlocked}/${g.achTotal} (${g.achPct}%)` : '无成就统计'}`,
-          }),
-          tags.length ? el('div', { class: 'b612-card-tags' }, ...tags) : null,
-          el('span', { class: 'b612-tip-hint', text: g.achTotal > 0 ? '点击查看成就图鉴 →' : '点击打开 Steam 商店 →' })
-        )
-      );
-      tip.hidden = false;
-      const left = node.x > w * 0.58 ? Math.max(12, node.x - 246) : Math.min(w - 242, node.x + 18);
-      const top = Math.max(12, Math.min(h - 190, node.y - 44));
-      tip.style.left = `${left}px`;
-      tip.style.top = `${top}px`;
-    }
-
-    function hitNode(ev) {
-      const rect = canvas.getBoundingClientRect();
-      const mx = ev.clientX - rect.left;
-      const my = ev.clientY - rect.top;
-      let best = null, bestD = 28;
-      for (const n of nodes) {
-        if (!matchesFilter(n)) continue;
-        const d = Math.hypot(mx - n.x, my - n.y);
-        if (d < Math.max(15, n.r + 10) && d < bestD) { bestD = d; best = n; }
-      }
-      return best;
-    }
-
-    canvas.addEventListener('pointerdown', (ev) => {
-      if (ev.button !== 0) return;
-      dragging = true;
-      dragMoved = false;
-      dragStartX = ev.clientX;
-      dragStartY = ev.clientY;
-      dragCamX = cam.tcx;
-      dragCamY = cam.tcy;
-      canvas.setPointerCapture?.(ev.pointerId);
-    });
-    canvas.addEventListener('pointermove', (ev) => {
-      if (dragging) {
-        const dx = ev.clientX - dragStartX;
-        const dy = ev.clientY - dragStartY;
-        if (Math.hypot(dx, dy) > 4) {
-          dragMoved = true;
-          tip.hidden = true;
-          canvas.style.cursor = 'grabbing';
-          cam.tcx = Math.max(0.08, Math.min(0.92, dragCamX - dx / (w * cam.zoom)));
-          cam.tcy = Math.max(0.08, Math.min(0.92, dragCamY - dy / (h * cam.zoom)));
-          if (reduceMotion.matches) { cam.cx = cam.tcx; cam.cy = cam.tcy; drawOnce(); }
-        }
-        return;
-      }
-      const hit = hitNode(ev);
-      if (hit !== hovered) {
-        hovered = hit;
-        canvas.style.cursor = hit ? 'pointer' : 'grab';
-        updateTooltip(hit);
-        if (reduceMotion.matches) drawOnce();
-      }
-    });
-    const endDrag = () => {
-      dragging = false;
-      canvas.style.cursor = hovered ? 'pointer' : 'grab';
+        ],
+      });
     };
-    canvas.addEventListener('pointerup', endDrag);
-    canvas.addEventListener('pointercancel', endDrag);
-    canvas.addEventListener('pointerleave', () => {
-      dragging = false;
-      hovered = null;
-      canvas.style.cursor = 'default';
-      tip.hidden = true;
-      if (reduceMotion.matches) drawOnce();
+    // 离得还远就先不建几千颗星尘
+    mounts.push(() => {
+      const io = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) { io.disconnect(); start(); }
+      }, { rootMargin: '900px 0px' });
+      io.observe(stage);
     });
-    canvas.addEventListener('click', (ev) => {
-      if (dragMoved) { dragMoved = false; return; }
-      const hit = hitNode(ev);
-      if (!hit) return;
-      if (hit.g.achTotal > 0) openModal(hit.g);
-      else window.open(hit.g.storeUrl, '_blank', 'noopener');
-    });
-    canvas.addEventListener('dblclick', (ev) => {
-      const rect = canvas.getBoundingClientRect();
-      const [wx, wy] = screenToWorld(ev.clientX - rect.left, ev.clientY - rect.top);
-      if (cam.tzoom > 1.35) setZoomTarget(1, 0.5, 0.5);
-      else setZoomTarget(1.9, wx, wy);
-    });
-    // 仅在按下 Ctrl/Cmd 或已经放大时拦截滚轮，避免锁住页面正常纵向滚动
-    canvas.addEventListener('wheel', (ev) => {
-      if (!(ev.ctrlKey || ev.metaKey || cam.tzoom > 1.03)) return;
-      ev.preventDefault();
-      const factor = ev.deltaY < 0 ? 1.18 : 0.85;
-      const rect = canvas.getBoundingClientRect();
-      const [wx, wy] = screenToWorld(ev.clientX - rect.left, ev.clientY - rect.top);
-      setZoomTarget(cam.tzoom * factor, wx, wy);
-    }, { passive: false });
 
-    function tick(now) {
-      if (!visible || document.hidden || reduceMotion.matches) { raf = 0; return; }
-      drawFrame(now / 1000);
-      raf = requestAnimationFrame(tick);
-    }
-    function syncRun() {
-      if (visible && !document.hidden && !reduceMotion.matches && !raf) raf = requestAnimationFrame(tick);
-      else if ((!visible || document.hidden || reduceMotion.matches) && raf) { cancelAnimationFrame(raf); raf = 0; }
-    }
-
-    if ('ResizeObserver' in window) new ResizeObserver(resize).observe(stage);
-    else window.addEventListener('resize', resize);
-    if ('IntersectionObserver' in window) {
-      new IntersectionObserver((entries) => {
-        visible = entries[entries.length - 1].isIntersecting;
-        syncRun();
-      }).observe(stage);
-    } else {
-      visible = true;
-    }
-    document.addEventListener('visibilitychange', syncRun);
-    requestAnimationFrame(resize);
-
-    return el('section', { id: 'b612-galaxy', class: 'b612-section', 'aria-label': '我的游戏星系' }, head, panel);
+    return el('section', { id: 'b612-galaxy', class: 'b612-section b612-galaxy', 'aria-label': '我的游戏星系' },
+      secHead('我的游戏星系', '每颗星球是一款游戏，玩得越久越大，带星环的已经全成就。拖动可以旋转。'), wrap);
   }
 
   // ---------- 1.4 偏好分析（六维雷达 + 24h 星盘 + 时长排行 + 年度星轨） ----------
@@ -1480,13 +1041,7 @@
     const an = data.analytics;
     if (!an || !an.radar || !an.radar.recency) return null;
 
-    const head = el('div', { class: 'b612-sec-head' },
-      el('h2', { class: 'b612-sec-title' },
-        svgIcon('<polygon points="10,2.4 16.6,6.2 16.6,13.8 10,17.6 3.4,13.8 3.4,6.2"/><polygon points="10,6.1 13.4,8 13.4,12 10,13.9 6.6,12 6.6,8"/>'),
-        el('span', { text: '偏好分析 · 星图画像' })
-      ),
-      el('p', { class: 'b612-sec-sub', text: '结合游玩时长、最近活跃时间与 Steam 类型标签自动生成' })
-    );
+    const head = secHead('偏好分析 · 星图画像', '结合游玩时长、最近活跃时间与 Steam 类型标签自动生成');
 
     // --- 左侧：6 维游戏方向雷达图 ---
     let radarMode = 'recency';
@@ -1511,9 +1066,9 @@
       const defs = makeSvgEl('defs');
       const grad = makeSvgEl('linearGradient', { id: 'b612-radar-fill', x1: '0%', y1: '0%', x2: '100%', y2: '100%' });
       grad.append(
-        makeSvgEl('stop', { offset: '0%', 'stop-color': '#88d4ff', 'stop-opacity': '0.42' }),
-        makeSvgEl('stop', { offset: '55%', 'stop-color': '#c4a4ff', 'stop-opacity': '0.32' }),
-        makeSvgEl('stop', { offset: '100%', 'stop-color': '#efc56a', 'stop-opacity': '0.46' })
+        makeSvgEl('stop', { offset: '0%', 'stop-color': '#6fe3ee', 'stop-opacity': '0.6' }),
+        makeSvgEl('stop', { offset: '55%', 'stop-color': '#a98bff', 'stop-opacity': '0.5' }),
+        makeSvgEl('stop', { offset: '100%', 'stop-color': '#ff9fcf', 'stop-opacity': '0.66' })
       );
       defs.append(grad);
       svg.append(defs);
@@ -1541,9 +1096,10 @@
       // 数据面
       const dataPts = axes.map((a, i) => pt(i, Math.max(0.04, (a.score || 0) / 100)));
       svg.append(makeSvgEl('polygon', {
+        class: 'b612-radar-area',
         points: ptsStr(dataPts),
         fill: 'url(#b612-radar-fill)',
-        stroke: '#efc56a',
+        stroke: '#ffe0ee',
         'stroke-width': '2',
         'stroke-linejoin': 'round',
       }));
@@ -1699,7 +1255,7 @@
     // --- 右下：年度星轨（2020–2026） ---
     const tl = an.timeline || [];
     let tlMode = 'ach'; // 'ach' | 'games'
-    let activeYearIdx = Math.max(0, tl.length - 1);
+    let activeYearIdx = tl.reduce((best, item, i) => (item.achCount >= tl[best].achCount ? i : best), 0);
     const tlBars = el('div', { class: 'b612-tl-bars' });
     const tlDetail = el('div', { class: 'b612-tl-detail' });
 
@@ -1784,6 +1340,12 @@
       const WEEK_LABELS = ['一', '二', '三', '四', '五', '六', '日'];
       const maxW = Math.max(1, ...ps.weekdays);
 
+      const SKY = [[0, 128, 116, 255], [5, 176, 138, 255], [7, 255, 158, 196], [12, 255, 214, 138], [17, 255, 172, 120], [19, 255, 130, 184], [22, 160, 132, 255], [24, 128, 116, 255]];
+      const skyColor = (h) => {
+        const i = SKY.findIndex((s, k) => k && h <= s[0]), a = SKY[i - 1], b = SKY[i], m = (h - a[0]) / (b[0] - a[0]);
+        return `rgb(${[1, 2, 3].map((k) => Math.round(a[k] + (b[k] - a[k]) * m)).join(' ')})`;
+      };
+
       function drawAstro() {
         const S = 320, cx = 160, cy = 160, rIn = 52, rOut = 122;
         const svg = makeSvgEl('svg', { viewBox: `0 0 ${S} ${S}`, class: 'b612-astrolabe-svg', role: 'img', 'aria-label': '24 小时成就解锁星盘' });
@@ -1810,14 +1372,16 @@
           const y1 = cy + Math.sin(ang) * rIn;
           const x2 = cx + Math.cos(ang) * len;
           const y2 = cy + Math.sin(ang) * len;
-          const isNight = h >= 22 || h <= 4;
           const isOn = h === activeHour;
           const line = makeSvgEl('line', {
             x1: x1.toFixed(1), y1: y1.toFixed(1), x2: x2.toFixed(1), y2: y2.toFixed(1),
-            stroke: isOn ? 'url(#b612-beam-gold)' : (isNight ? '#c4a4ff' : '#78ccff'),
-            'stroke-width': isOn ? '8.5' : '6',
+            stroke: isOn ? 'url(#b612-beam-gold)' : skyColor(h),
+            'stroke-width': isOn ? '11' : '8',
             'stroke-linecap': 'round',
-            opacity: isOn ? '1' : String(0.32 + (val / maxH) * 0.52),
+            class: 'b612-beam',
+            pathLength: '1',
+            style: `--i:${h}`,
+            opacity: isOn ? '1' : String((0.5 + (val / maxH) * 0.5).toFixed(2)),
           });
           line.style.cursor = 'pointer';
           line.addEventListener('pointerenter', () => { activeHour = h; drawAstro(); });
@@ -1900,7 +1464,7 @@
     if (!ps || !ps.dayDetails || !ps.years || !ps.years.length) return null;
     const validYears = ps.years.filter((y) => (ps.yearCounts.get(y) || 0) >= 3);
     const yearList = validYears.length ? validYears : ps.years;
-    let activeYear = yearList[0];
+    let activeYear = yearList.find((y) => ps.yearCounts.get(y) >= 30) || yearList[0];
     let selectedDate = '';
 
     const scrollHost = el('div', { class: 'b612-cal-scroll' });
@@ -2015,6 +1579,7 @@
         const rect = makeSvgEl('rect', {
           x, y, width: cell, height: cell, rx: 2.5,
           class: `b612-cal-cell lvl-${lvl}${key === selectedDate ? ' is-selected' : ''}`,
+          style: `--i:${col}`,
           'data-date': key,
         });
         const titleEl = makeSvgEl('title');
@@ -2078,276 +1643,204 @@
     if (!list.length) return null;
 
     const s = data.summary || {};
-    const sub = s.recentHours > 0
-      ? `过去两周共游玩 ${s.recentHours} 小时`
-      : '最近常去的几颗小行星';
-
-    const head = el('div', { class: 'b612-sec-head' },
-      el('h2', { class: 'b612-sec-title' },
-        svgIcon('<circle cx="10" cy="10" r="6.8"/><path d="M10 6.2V10l2.6 1.7"/>'),
-        el('span', { text: '最近游玩' })
-      ),
-      el('p', { class: 'b612-sec-sub', text: sub })
+    const row = el('div', { class: 'b612-recent-row', style: `--n:${Math.max(4, list.length)}` },
+      ...list.map((g, i) => posterCard(g, {
+        index: i,
+        sizes: '(max-width: 720px) 46vw, 220px',
+        meta: [
+          el('b', null, el('i', { class: 'b612-live-dot', 'aria-hidden': 'true' }), g.hours2w > 0 ? `近两周 ${fmtHoursShort(g.hours2w)}` : (g.lastPlayedText || '近期游玩')),
+          g.achTotal > 0 ? el('span', { text: `${g.achUnlocked}/${g.achTotal}` }) : null,
+        ],
+      }))
     );
-
-    const grid = el('div', { class: 'b612-recent-grid' },
-      ...list.map((g) => {
-        const hasAch = g.achTotal > 0;
-        const pillText = g.hours2w > 0
-          ? `近两周 ${fmtHoursShort(g.hours2w)}`
-          : (g.lastPlayedText || '近期游玩');
-        const tag = hasAch ? 'button' : 'article';
-        const attrs = {
-          class: `b612-recent-card b612-spot-card${hasAch ? ' is-clickable' : ''}`,
-        };
-        if (hasAch) {
-          attrs.type = 'button';
-          attrs.onclick = () => openModal(g);
-        }
-        return el(tag, attrs,
-          el('div', { class: 'b612-recent-media' },
-            makeCoverImg(g, g.name),
-            el('span', { class: 'b612-recent-pill' },
-              el('i', { class: 'b612-live-dot', 'aria-hidden': 'true' }),
-              el('span', { text: pillText })
-            )
-          ),
-          el('div', { class: 'b612-recent-body' },
-            el('h3', { class: 'b612-recent-title', text: displayName(g) }),
-            el('div', { class: 'b612-recent-meta' },
-              el('span', { class: hasAch ? 'is-ach' : '', text: hasAch ? `成就 ${g.achUnlocked}/${g.achTotal}` : '暂无成就统计' }),
-              g.hours > 0 ? el('span', { text: `累计 ${fmtHoursShort(g.hours)}` }) : null
-            ),
-            hasAch ? el('div', { class: `b612-progress${g.perfect ? ' is-perfect' : ''}` },
-              el('i', { style: `width:${Math.min(100, g.achPct)}%` })
-            ) : null
-          )
-        );
-      })
-    );
-
-    return el('section', { id: 'b612-recent', class: 'b612-section b612-recent', 'aria-label': '最近游玩' }, head, grid);
+    return el('section', { id: 'b612-recent', class: 'b612-section b612-recent', 'aria-label': '最近游玩' },
+      secHead('最近游玩', s.recentHours > 0 ? `过去两周共游玩 ${s.recentHours} 小时` : '最近常去的几颗小行星'), row);
   }
 
-  // ---------- 2. 成就殿堂（全部 100% 全成就 + 临门一脚 ≥85%） ----------
+  // ---------- 2. 成就殿堂：立体封面流（全成就 / 临门一脚 ≥85%） ----------
   function renderHall() {
     const perfects = data.games.filter((g) => g.perfect).sort((a, b) => b.achUnlocked - a.achUnlocked || b.hours - a.hours);
-    const almostList = data.games
+    const almost = data.games
       .filter((g) => !g.perfect && g.achTotal >= 5 && g.achPct >= 85)
       .sort((a, b) => b.achPct - a.achPct || b.hours - a.hours);
-    const hasPerfectHall = perfects.length >= 1;
-    const baseFeatured = hasPerfectHall ? perfects : data.games.filter((g) => g.achUnlocked > 0).slice(0, 6);
-    if (!baseFeatured.length && !almostList.length) return null;
+    const lists = {
+      perfect: perfects.length ? perfects : data.games.filter((g) => g.achUnlocked > 0).slice(0, 7),
+      almost,
+    };
+    if (!lists.perfect.length) return null;
 
-    let activeTab = hasPerfectHall ? 'perfect' : 'almost';
-    const gridHostLocal = el('div', { class: 'b612-hall-grid' });
-    const subEl = el('p', { class: 'b612-sec-sub', text: '点开卡片查看这款游戏的完整成就档案与时间轴' });
+    let tab = 'perfect', cur = 0, cards = [];
+    const sub = el('p', { class: 'b612-sec-sub' });
+    const flow = el('div', { class: 'b612-flow', role: 'group', 'aria-label': '左右翻看，点中间的卡片打开成就图鉴' });
+    const caption = el('div', { class: 'b612-flow-caption', 'aria-live': 'polite' });
 
-    function drawHallCards() {
-      const list = activeTab === 'almost' ? almostList : baseFeatured;
-      subEl.textContent = activeTab === 'almost'
-        ? '进度已达 85% 以上，再往前走几步就能点亮新的星环'
-        : `共 ${perfects.length} 款 100% 全成就，点开卡片查看完整单作档案`;
-
-      gridHostLocal.replaceChildren(
-        ...list.map((g) => {
-          const unlockedIcons = (g.achievements || []).filter((a) => a.unlocked && a.icon).slice(0, 6);
-          const remain = g.achUnlocked - unlockedIcons.length;
-          const left = Math.max(0, g.achTotal - g.achUnlocked);
-          const ribbonText = g.perfect ? '♛ 100% 全成就' : (activeTab === 'almost' ? `还差 ${left} 个全成就` : `✦ 已解锁 ${g.achUnlocked} 项`);
-          return el('button', {
-            type: 'button',
-            class: `b612-hall-card b612-spot-card${g.perfect ? ' is-perfect' : ''}`,
-            onclick: () => openModal(g),
-          },
-            g.perfect ? el('span', { class: 'b612-sheen', 'aria-hidden': 'true' }) : null,
-            el('div', { class: 'b612-hall-media' },
-              makeCoverImg(g, g.name),
-              el('span', { class: `b612-hall-ribbon${g.perfect ? '' : ' is-almost'}`, text: ribbonText })
-            ),
-            el('div', { class: 'b612-hall-body' },
-              el('h3', { class: 'b612-hall-title', text: displayName(g) }),
-              el('div', { class: 'b612-hall-meta' },
-                el('strong', { text: `${g.achUnlocked} / ${g.achTotal} 成就（${g.achPct}%）` }),
-                g.hours > 0 ? el('span', { text: fmtHours(g.hours) }) : null
-              ),
-              el('div', { class: `b612-progress${g.perfect ? ' is-perfect' : ''}` },
-                el('i', { style: `width:${Math.min(100, g.achPct)}%` })
-              ),
-              unlockedIcons.length ? el('div', { class: 'b612-icon-strip' },
-                ...unlockedIcons.map((a) => {
-                  const ic = makeAchIcon(a.icon, '');
-                  ic.title = a.name;
-                  return ic;
-                }),
-                remain > 0 ? el('span', { class: 'b612-icon-more', text: `+${remain}` }) : null
-              ) : null
-            )
-          );
-        })
+    function place(first) {
+      const list = lists[tab], n = list.length, half = Math.floor(n / 2);
+      cards.forEach((card, i) => {
+        const o = ((i - cur + half) % n + n) % n - half, was = Number(card.dataset.o);
+        // 从一头绕到另一头的卡片不做动画，免得横穿画面
+        card.classList.toggle('is-jump', first || Math.abs(o - was) > 1.5);
+        card.dataset.o = o;
+        card.style.setProperty('--o', o);
+        card.style.setProperty('--a', Math.abs(o));
+        card.style.setProperty('--s', Math.sign(o));
+        card.style.zIndex = 20 - Math.abs(o);
+        card.classList.toggle('is-center', o === 0);
+        card.classList.toggle('is-far', Math.abs(o) > 3);
+        card.tabIndex = o === 0 ? 0 : -1;
+      });
+      const g = list[cur], left = g.achTotal - g.achUnlocked;
+      const icons = (g.achievements || []).filter((a) => a.unlocked && a.icon).slice(0, 7);
+      const remain = g.achUnlocked - icons.length;
+      caption.replaceChildren(
+        el('h3', { text: displayName(g) }),
+        el('p', { text: [`${g.achUnlocked} / ${g.achTotal} 成就`, left > 0 ? `还差 ${left} 个` : '', fmtHours(g.hours)].filter(Boolean).join(' · ') }),
+        el('div', { class: 'b612-icon-strip' },
+          ...icons.map((a) => { const ic = makeAchIcon(a.icon, ''); ic.title = a.name; return ic; }),
+          remain > 0 ? el('span', { class: 'b612-icon-more', text: `+${remain}` }) : null
+        )
       );
     }
+    const step = (d) => { const n = lists[tab].length; cur = (cur + d + n) % n; place(); };
 
-    const tabs = (hasPerfectHall && almostList.length)
-      ? el('div', { class: 'b612-hall-tabs', role: 'tablist', 'aria-label': '切换成就殿堂视图' },
-          ...[
-            ['perfect', `♛ 100% 全成就 (${perfects.length})`],
-            ['almost', `✦ 临门一脚 · ≥85% (${almostList.length})`],
-          ].map(([k, label]) => el('button', {
+    let dragged = false;
+    function draw() {
+      cur = 0;
+      sub.textContent = tab === 'almost'
+        ? '进度已达 85% 以上，再往前走几步就能点亮新的星环'
+        : `${perfects.length} 款游戏，每一个成就都点亮了`;
+      cards = lists[tab].map((g, i) => el('button', {
+        type: 'button',
+        class: `b612-flow-card b612-tilt${g.perfect ? ' is-perfect' : ''}`,
+        'aria-label': displayName(g),
+        onclick: () => {
+          if (dragged) return;
+          if (i === cur) openModal(g);
+          else { cur = i; place(); }
+        },
+      },
+        el('span', { class: 'b612-flow-face' },
+          makePoster(g, '300px'),
+          g.perfect ? el('span', { class: 'b612-foil', 'aria-hidden': 'true' }) : null,
+          el('span', { class: 'b612-glare', 'aria-hidden': 'true' })
+        ),
+        el('span', { class: 'b612-flow-mirror', 'aria-hidden': 'true' }, makePoster(g, '300px'))
+      ));
+      flow.replaceChildren(...cards);
+      place(true);
+    }
+
+    let x0 = null;
+    flow.addEventListener('pointerdown', (e) => { x0 = e.clientX; dragged = false; });
+    window.addEventListener('pointermove', (e) => {
+      if (x0 === null) return;
+      const d = e.clientX - x0;
+      if (Math.abs(d) < 56) return;
+      dragged = true;
+      x0 = e.clientX;
+      step(d < 0 ? 1 : -1);
+    }, { passive: true });
+    for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { x0 = null; });
+    flow.addEventListener('dragstart', (e) => e.preventDefault());
+    flow.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      step(e.key === 'ArrowRight' ? 1 : -1);
+      cards[cur].focus({ preventScroll: true });
+    });
+
+    const tabs = perfects.length && almost.length
+      ? el('div', { class: 'b612-chip-group', role: 'group', 'aria-label': '切换成就殿堂视图' },
+          ...[['perfect', `全成就 ${perfects.length}`], ['almost', `临门一脚 ${almost.length}`]].map(([k, label]) => el('button', {
             type: 'button',
-            role: 'tab',
-            class: `b612-chip${activeTab === k ? ' is-active' : ''}`,
-            'aria-selected': String(activeTab === k),
+            class: `b612-chip${tab === k ? ' is-active' : ''}`,
+            'aria-pressed': String(tab === k),
             text: label,
             onclick: (e) => {
-              activeTab = k;
+              if (tab === k) return;
+              tab = k;
               e.currentTarget.parentElement.querySelectorAll('.b612-chip').forEach((b) => {
                 const on = b === e.currentTarget;
                 b.classList.toggle('is-active', on);
-                b.setAttribute('aria-selected', String(on));
+                b.setAttribute('aria-pressed', String(on));
               });
-              drawHallCards();
+              draw();
             },
-          }))
-        )
+          })))
       : null;
 
-    const head = el('div', { class: 'b612-sec-head' },
-      el('div', null,
-        el('h2', { class: 'b612-sec-title' },
-          svgIcon('<path d="M10 2.6l2.3 4.7 5.2.8-3.8 3.6.9 5.2-4.6-2.4-4.6 2.4.9-5.2-3.8-3.6 5.2-.8Z"/>'),
-          el('span', { text: hasPerfectHall ? '100% 成就殿堂' : '成就最多精选' })
-        ),
-        subEl
-      ),
-      tabs
+    draw();
+    return el('section', { id: 'b612-hall', class: 'b612-section b612-hall', 'aria-label': '成就殿堂' },
+      secHead(perfects.length ? '100% 成就殿堂' : '成就最多精选', sub, tabs),
+      flow,
+      el('div', { class: 'b612-flow-foot' },
+        el('button', { type: 'button', class: 'b612-round-btn', 'aria-label': '上一款', onclick: () => step(-1) }, svgIcon('<path d="M12.5 4.5 7 10l5.5 5.5"/>')),
+        caption,
+        el('button', { type: 'button', class: 'b612-round-btn', 'aria-label': '下一款', onclick: () => step(1) }, svgIcon('<path d="M7.5 4.5 13 10l-5.5 5.5"/>'))
+      )
     );
-
-    drawHallCards();
-    return el('section', { id: 'b612-hall', class: 'b612-section', 'aria-label': '成就殿堂' }, head, gridHostLocal);
   }
 
   // ---------- 3. 最稀有星光成就 ----------
   function renderRare() {
     const list = data.rareAchievements || [];
     if (!list.length) return null;
-
-    const head = el('div', { class: 'b612-sec-head' },
-      el('h2', { class: 'b612-sec-title' },
-        svgIcon('<path d="M10 2.5 11.9 7.8 17.5 10l-5.6 2.2L10 17.5l-1.9-5.3L2.5 10l5.6-2.2Z"/>'),
-        el('span', { text: '最稀有星光成就' })
-      ),
-      el('p', { class: 'b612-sec-sub', text: '按 Steam 全球玩家解锁率排序，越稀有的星越亮' })
-    );
-
-    const grid = el('div', { class: 'b612-rare-grid' },
-      ...list.map((a) => {
-        const tier = tierOf(a.percent);
-        const game = data.games.find((g) => g.appid === a.appid);
-        return el('button', {
-          type: 'button',
-          class: `b612-rare-card b612-spot-card tier-${tier}`,
-          onclick: () => { if (game) openModal(game, a.id); },
-        },
-          tier === 'legend' ? el('span', { class: 'b612-sheen', 'aria-hidden': 'true' }) : null,
-          makeAchIcon(a.icon, 'b612-rare-icon'),
-          el('div', { class: 'b612-rare-info' },
-            el('p', { class: 'b612-rare-name', text: a.name, title: a.desc || a.name }),
-            el('p', { class: 'b612-rare-game', text: game ? displayName(game) : a.gameName }),
-            el('div', { class: 'b612-rare-foot' },
-              el('span', { class: 'b612-rarity-pill', text: `全球 ${a.percent}%` }),
-              a.unlockTime ? el('span', { class: 'b612-rare-date', text: fmtDate(a.unlockTime) }) : null
-            )
-          )
-        );
-      })
-    );
-
-    return el('section', { id: 'b612-rare', class: 'b612-section', 'aria-label': '最稀有成就' }, head, grid);
+    // 前三名做大，其余排成紧凑的三列
+    const gem = (a, i) => {
+      const game = data.games.find((g) => g.appid === a.appid);
+      const top = i < 3;
+      return el('button', {
+        type: 'button',
+        class: `b612-gem b612-tilt tier-${tierOf(a.percent)}${top ? ' is-top' : ''}`,
+        style: `--i:${i}`,
+        title: a.desc || a.name,
+        onclick: () => { if (game) openModal(game, a.id); },
+      },
+        el('span', { class: 'b612-gem-orb' }, makeAchIcon(a.icon, 'b612-gem-icon')),
+        el('span', { class: 'b612-gem-text' },
+          el('strong', { class: 'b612-gem-name', text: a.name }),
+          el('span', { class: 'b612-gem-game', text: [game ? displayName(game) : a.gameName, top && a.unlockTime ? fmtDate(a.unlockTime) : ''].filter(Boolean).join(' · ') })
+        ),
+        el('span', { class: 'b612-gem-pct', text: `${a.percent}%` })
+      );
+    };
+    return el('section', { id: 'b612-rare', class: 'b612-section', 'aria-label': '最稀有成就' },
+      secHead('最稀有星光成就', '百分比是全球玩家的解锁率，数字越小越难得'),
+      el('div', { class: 'b612-gem-podium' }, ...list.slice(0, 3).map(gem)),
+      el('div', { class: 'b612-gem-list' }, ...list.slice(3).map((a, i) => gem(a, i + 3))));
   }
 
   // ---------- 4. 游戏库 ----------
   let gridHost = null;
   let moreHost = null;
 
-  function renderGameCards() {
+  // keep：展开更多时保留已有卡片，只追加新的
+  function renderGameCards(keep = 0) {
     if (!gridHost || !moreHost) return;
-    gridHost.replaceChildren();
     moreHost.replaceChildren();
-
     const filtered = sortGames(filterGames(data.games));
     if (!filtered.length) {
-      gridHost.append(el('div', { class: 'b612-empty', text: '没有找到符合筛选条件的游戏。' }));
+      gridHost.replaceChildren(el('div', { class: 'b612-empty', text: '没有找到符合筛选条件的游戏。' }));
       return;
     }
-
-    const slice = filtered.slice(0, showCount);
-    for (const g of slice) {
-      const hasAch = g.achTotal > 0;
-      const unlockedIcons = (g.achievements || []).filter((a) => a.unlocked && a.icon).slice(0, 5);
-      const remain = Math.max(0, g.achUnlocked - unlockedIcons.length);
-
-      const badges = el('div', { class: 'b612-badges' },
-        g.perfect
-          ? el('span', { class: 'b612-badge is-gold', text: '♛ 100% 全成就' })
-          : hasAch
-            ? el('span', { class: 'b612-badge', text: `✦ ${g.achUnlocked}/${g.achTotal}` })
-            : el('span'),
-        g.hours2w > 0
-          ? el('span', { class: 'b612-badge is-recent', text: `近期 ${fmtHoursShort(g.hours2w)}` })
-          : (g.isRecent ? el('span', { class: 'b612-badge is-recent', text: '近期游玩' }) : null)
-      );
-
-      const cardAttrs = {
-        class: `b612-game-card${hasAch ? ' is-clickable' : ''}${g.perfect ? ' is-perfect' : ''}`,
-      };
-      let tag = 'article';
-      if (hasAch) {
-        tag = 'button';
-        cardAttrs.type = 'button';
-        cardAttrs.onclick = () => openModal(g);
-      }
-
-      const card = el(tag, cardAttrs,
-        el('div', { class: 'b612-game-media' }, makeCoverImg(g, g.name), badges),
-        el('div', { class: 'b612-game-body' },
-          el('h3', { class: 'b612-game-title', text: displayName(g) }),
-          (g.tags && g.tags.length)
-            ? el('div', { class: 'b612-card-tags' }, ...g.tags.slice(0, 3).map((t) => el('span', { class: 'b612-mini-tag', text: t })))
-            : null,
-          el('div', { class: 'b612-game-metrics' },
-            el('span', { class: hasAch ? 'is-ach' : '', text: hasAch ? `成就 ${g.achUnlocked}/${g.achTotal} · ${g.achPct}%` : '暂无成就统计' }),
-            g.hours > 0 ? el('span', { text: fmtHours(g.hours) }) : null
-          ),
-          hasAch ? el('div', { class: `b612-progress${g.perfect ? ' is-perfect' : ''}` },
-            el('i', { style: `width:${Math.min(100, g.achPct)}%` })
-          ) : null,
-          g.note ? el('p', { class: 'b612-game-note', text: g.note }) : null,
-          el('div', { class: 'b612-game-foot' },
-            unlockedIcons.length
-              ? el('div', { class: 'b612-icon-strip' },
-                  ...unlockedIcons.map((a) => {
-                    const ic = makeAchIcon(a.icon, '');
-                    ic.title = a.name;
-                    return ic;
-                  }),
-                  remain > 0 ? el('span', { class: 'b612-icon-more', text: `+${remain}` }) : null
-                )
-              : el('span'),
-            hasAch ? el('span', { class: 'b612-open-hint', text: '查看图鉴 →' }) : null
-          )
-        )
-      );
-      gridHost.append(card);
-    }
+    const cards = filtered.slice(keep, showCount).map((g, i) => posterCard(g, {
+      index: i,
+      sizes: '(max-width: 720px) 30vw, 190px',
+      badge: g.hours2w > 0 || g.isRecent ? el('span', { class: 'b612-poster-badge', text: '近期在玩' }) : null,
+      meta: [
+        g.achTotal > 0 ? el('b', { text: `${g.achUnlocked}/${g.achTotal}` }) : el('span', { text: '无成就' }),
+        g.hours > 0 ? el('span', { text: fmtHoursShort(g.hours) }) : null,
+      ],
+    }));
+    if (keep) gridHost.append(...cards);
+    else gridHost.replaceChildren(...cards);
 
     if (filtered.length > showCount) {
-      const left = filtered.length - showCount;
       moreHost.append(el('button', {
         type: 'button',
         class: 'b612-more-btn',
-        text: `展开更多游戏（还有 ${left} 款）`,
-        onclick: () => { showCount += PAGE_SIZE; renderGameCards(); },
+        text: `展开更多游戏（还有 ${filtered.length - showCount} 款）`,
+        onclick: () => { const from = showCount; showCount += PAGE_SIZE; renderGameCards(from); },
       }));
     }
   }
@@ -2360,13 +1853,7 @@
       recent: data.games.filter((g) => g.hours2w > 0 || g.isRecent).length,
     };
 
-    const head = el('div', { class: 'b612-sec-head' },
-      el('h2', { class: 'b612-sec-title' },
-        svgIcon('<rect x="2.6" y="5.6" width="14.8" height="9.4" rx="3"/><path d="M6.4 8.6v3.4M4.7 10.3h3.4M12.4 9.5h.01M14.4 11.1h.01"/>'),
-        el('span', { text: '玩过的游戏' })
-      ),
-      el('p', { class: 'b612-sec-sub', text: '默认按已解锁成就数排序，也可切换为游玩时长或完成度' })
-    );
+    const head = secHead('玩过的游戏', `${counts.all} 款，点开海报看成就图鉴`);
 
     const filterBtns = [
       ['all', `全部 ${counts.all}`],
@@ -2428,7 +1915,7 @@
       )
     );
 
-    gridHost = el('div', { class: 'b612-game-grid' });
+    gridHost = el('div', { class: 'b612-poster-grid' });
     moreHost = el('div', { class: 'b612-more-wrap' });
     renderGameCards();
 
@@ -2644,7 +2131,7 @@
     }));
 
     const hero = el('div', { class: 'b612-modal-hero' },
-      el('img', { class: 'b612-modal-bg', src: game.headerImg, alt: '', loading: 'lazy' }),
+      makeBackdrop(game, 'b612-modal-bg'),
       el('div', { class: 'b612-modal-hero-inner' },
         el('div', { class: 'b612-modal-top' },
           el('h2', { class: 'b612-modal-title', id: 'b612-modal-title', text: displayName(game) }),
@@ -2724,29 +2211,52 @@
     }, { passive: true });
   }
 
+  // 卡片跟着鼠标倾斜，反光和全息膜随角度移动
+  function initTilt(root) {
+    if (window.matchMedia('(pointer: coarse)').matches || calm.matches) return;
+    let last = null;
+    const reset = () => {
+      if (last) for (const v of ['--rx', '--ry', '--gx', '--gy']) last.style.removeProperty(v);
+      last = null;
+    };
+    root.addEventListener('pointermove', (e) => {
+      const card = e.target.closest('.b612-tilt');
+      if (card !== last) reset();
+      if (!card) return;
+      last = card;
+      const r = card.getBoundingClientRect();
+      const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+      card.style.setProperty('--ry', `${((x - 0.5) * 20).toFixed(1)}deg`);
+      card.style.setProperty('--rx', `${((0.5 - y) * 16).toFixed(1)}deg`);
+      card.style.setProperty('--gx', `${(x * 100).toFixed(1)}%`);
+      card.style.setProperty('--gy', `${(y * 100).toFixed(1)}%`);
+    }, { passive: true });
+    root.addEventListener('pointerleave', reset);
+  }
+
   function initRevealObserver(root) {
     const sections = [...root.children].slice(1);
-    if (!sections.length) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
-      return;
-    }
+    if (!sections.length || calm.matches || !('IntersectionObserver' in window)) return;
     sections.forEach((sec) => sec.classList.add('b612-reveal'));
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) {
-        if (e.isIntersecting) {
-          e.target.classList.add('is-visible');
-          io.unobserve(e.target);
-        }
+        if (!e.isIntersecting) continue;
+        const sec = e.target;
+        io.unobserve(sec);
+        sec.classList.add('is-visible', 'is-entering');
+        setTimeout(() => sec.classList.remove('is-entering'), 2600);
       }
-    }, { rootMargin: '0px 0px -40px 0px', threshold: 0.04 });
+    }, { rootMargin: '0px 0px -12% 0px' });
     sections.forEach((sec) => io.observe(sec));
-    // 安全保底：首屏附近和超时后确保不会卡在透明状态
-    setTimeout(() => {
-      sections.forEach((sec) => {
-        if (sec.getBoundingClientRect().top < window.innerHeight * 1.15) sec.classList.add('is-visible');
-      });
-    }, 350);
-    setTimeout(() => sections.forEach((sec) => sec.classList.add('is-visible')), 1600);
+  }
+
+  // 特效等页面加载完、浏览器空闲时再启动，不和首屏抢时间
+  function startEffects() {
+    const idle = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 1200 }) : (fn) => setTimeout(fn, 60);
+    const jobs = [() => Space && Space.nebula(document.querySelector('.b612-main')), ...mounts];
+    const next = () => { const job = jobs.shift(); if (job) { job(); idle(next); } };
+    if (document.readyState === 'complete') idle(next);
+    else window.addEventListener('load', () => idle(next), { once: true });
   }
 
   function initSectionSpy() {
@@ -2814,7 +2324,9 @@
     vault.replaceChildren(...parts);
     animateCounters(overviewEl);
     initSpotlightCards(vault);
+    initTilt(vault);
     initRevealObserver(vault);
+    startEffects();
     requestAnimationFrame(() => initSectionSpy());
   }
 
