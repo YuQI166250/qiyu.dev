@@ -123,6 +123,7 @@ function parse(tokens, display) {
     if (c in GREEK) return `<mi${/[A-Z]/.test(c[0]) ? ' mathvariant="normal"' : ''}>${GREEK[c]}</mi>`;
     if (c in IDENT) return `<mi mathvariant="normal">${IDENT[c]}</mi>`;
     if (c === '{' || c === '}' || c === 'lbrace' || c === 'rbrace') return op(OPS[c], ' stretchy="false"'); // 不用 \left 时括号不伸缩
+    if (/^(?:[lr]angle|[lr]floor|[lr]ceil|[vV]ert)$/.test(c)) return op(OPS[c], ' stretchy="false" lspace="0" rspace="0"'); // 右矢 |ψ⟩ 两边一样高，中间不留空
     if (c in OPS) return op(OPS[c]);
     if (c in BIG) return op(BIG[c], ' largeop="true"');
     if (FN.has(c)) return `<mi>${c}</mi>`;

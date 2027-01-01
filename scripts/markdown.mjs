@@ -83,7 +83,7 @@ export function markdown(src, options = {}) {
   let i = 0;
   const heading = (level, text) => {
     const html = inline(text, options);
-    let id = stripTags(html).trim().toLowerCase().replace(/[\s/?#&'"<>]+/g, '-').replace(/^-|-$/g, '') || 'section';
+    let id = stripTags(html).trim().toLowerCase().replace(/[\s/?#%&'"<>]+/g, '-').replace(/^-|-$/g, '') || 'section';
     for (let n = 2; used.has(id); n++) id = id.replace(/-\d+$/, '') + '-' + n;
     used.add(id);
     if (level <= 3) toc.push({ level, id, text: stripTags(html) });
