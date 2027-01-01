@@ -64,10 +64,13 @@ window.B612Galaxy = (() => {
 
     // ---------- 星尘 ----------
     const gl = dust.getContext('webgl', { antialias: false, alpha: true, premultipliedAlpha: true, powerPreference: 'low-power' });
-    const prog = gl && S.makeProgram(gl, DUST_VS, S.POINT_FS);
+    let prog = null;
     const N = coarse ? 4200 : 9000, STRIDE = 14;
     let u = null;
-    if (prog) {
+    // 着色器在后台编译，编好前先只有星球
+    async function makeDust() {
+      const made = await S.makeProgramAsync(gl, DUST_VS, S.POINT_FS);
+      if (!made) return;
       const data = new Float32Array(N * STRIDE);
       const mixC = (a, b, m) => a.map((v, i) => v + (b[i] - v) * m);
       const WARM = [1.0, 0.86, 0.68], PINK = [1.0, 0.56, 0.78], CYAN = [0.42, 0.80, 1.0], VIO = [0.62, 0.50, 1.0];
@@ -90,18 +93,20 @@ window.B612Galaxy = (() => {
         }
         data.set([...A, ...B, ...ca, ...cb, size, arm], o);
       }
-      gl.useProgram(prog);
+      gl.useProgram(made);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
       [['aA', 3, 0], ['aB', 3, 3], ['aCa', 3, 6], ['aCb', 3, 9], ['aM', 2, 12]].forEach(([name, size, off]) => {
-        const loc = gl.getAttribLocation(prog, name);
+        const loc = gl.getAttribLocation(made, name);
         gl.enableVertexAttribArray(loc);
         gl.vertexAttribPointer(loc, size, gl.FLOAT, false, STRIDE * 4, off * 4);
       });
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
       gl.clearColor(0, 0, 0, 0);
-      u = Object.fromEntries(['uRot', 'uFocus', 'uRes', 'uCam', 'uMix', 'uActive', 'uDim'].map((n) => [n, gl.getUniformLocation(prog, n)]));
+      u = Object.fromEntries(['uRot', 'uFocus', 'uRes', 'uCam', 'uMix', 'uActive', 'uDim'].map((n) => [n, gl.getUniformLocation(made, n)]));
+      prog = made;
+      run.redraw();
     }
 
     // ---------- 星球贴图 ----------
@@ -406,6 +411,7 @@ window.B612Galaxy = (() => {
       if (entries.some((e) => e.isIntersecting)) { io.disconnect(); loadArt(); }
     }, { rootMargin: '700px 0px' }).observe(stage);
     run.redraw();
+    if (gl) makeDust().catch(() => {});
 
     return {
       zoomBy: (f) => zoomTo(cam.tzoom * f),

@@ -183,6 +183,21 @@
   const ART = 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/';
   const artUrl = (g, key) => (g.art && g.art[key] ? `${ART}${g.appid}/${g.art[key]}` : '');
   const Space = window.B612Space;
+  // 电脑版卡片特效：手机和开了「减少动态效果」的访客连文件都不下载
+  let Cards = null;
+  const loadCards = () => new Promise((done) => {
+    const src = vault.dataset.cards;
+    if (!src || calm.matches || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) { done(); return; }
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = () => {
+      Cards = window.B612Cards;
+      Cards.init(vault, modal);
+      done();
+    };
+    s.onerror = () => done();
+    document.head.append(s);
+  });
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   // 需要真实尺寸的特效，等区块放进页面后再启动
   const mounts = [];
@@ -743,8 +758,6 @@
 
   function renderDna(ps) {
     if (!ps) return null;
-    const isCoarse = window.matchMedia('(pointer: coarse)').matches;
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const clockTag = ps.peakHour >= 22 || ps.peakHour <= 4
       ? '深夜星海型'
       : ps.peakHour >= 18
@@ -803,7 +816,8 @@
       el('span', { text: '保存星海护照' })
     );
 
-    const card = el('section', { id: 'b612-dna', class: 'b612-dna-card b612-spot-card', 'aria-label': '专属星格档案' },
+    const card = el('div', { class: 'b612-dna-card b612-spot-card' },
+      el('div', { class: 'b612-dna-scene', 'aria-hidden': 'true' }),
       el('div', { class: 'b612-dna-inner' },
         el('div', { class: 'b612-dna-head' },
           el('div', { class: 'b612-dna-head-main' },
@@ -824,25 +838,7 @@
       )
     );
 
-    if (!isCoarse && !reduceMotion) {
-      card.addEventListener('pointermove', (e) => {
-        const r = card.getBoundingClientRect();
-        const x = ((e.clientX - r.left) / r.width) * 100;
-        const y = ((e.clientY - r.top) / r.height) * 100;
-        const rx = ((y - 50) / 50) * -2.2;
-        const ry = ((x - 50) / 50) * 2.6;
-        card.style.setProperty('--mx', `${x.toFixed(1)}%`);
-        card.style.setProperty('--my', `${y.toFixed(1)}%`);
-        card.style.transform = `perspective(1100px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
-      });
-      card.addEventListener('pointerleave', () => {
-        card.style.setProperty('--mx', '50%');
-        card.style.setProperty('--my', '18%');
-        card.style.transform = '';
-      });
-    }
-
-    return card;
+    return el('section', { id: 'b612-dna', class: 'b612-dna-wrap', 'aria-label': '专属星格档案' }, card);
   }
 
   // ---------- 1.2 本命星辰（最喜欢 / 曾经最喜欢）：整幅剧照 ----------
@@ -876,15 +872,7 @@
             )
           )
         );
-        if (!calm.matches && !window.matchMedia('(pointer: coarse)').matches) {
-          node.addEventListener('pointermove', (e) => {
-            const r = node.getBoundingClientRect();
-            node.style.setProperty('--px', ((e.clientX - r.left) / r.width - 0.5).toFixed(3));
-            node.style.setProperty('--py', ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
-          }, { passive: true });
-          node.addEventListener('pointerleave', () => { node.style.setProperty('--px', '0'); node.style.setProperty('--py', '0'); });
-        }
-        return node;
+        return el('div', { class: `b612-saga-wrap${g.perfect ? ' is-perfect' : ''}` }, node);
       })
     );
     return el('section', { id: 'b612-favorites', class: 'b612-section', 'aria-label': '本命星辰' }, secHead('本命星辰', '两段走了最久的旅程'), list);
@@ -1689,6 +1677,7 @@
         card.classList.toggle('is-far', Math.abs(o) > 3);
         card.tabIndex = o === 0 ? 0 : -1;
       });
+      if (flow.isConnected) light();
       const g = list[cur], left = g.achTotal - g.achUnlocked;
       const icons = (g.achievements || []).filter((a) => a.unlocked && a.icon).slice(0, 7);
       const remain = g.achUnlocked - icons.length;
@@ -1701,6 +1690,7 @@
         )
       );
     }
+    const light = () => { if (Cards) Cards.spotlight(cards[cur], flow, lists[tab][cur].perfect); };
     const step = (d) => { const n = lists[tab].length; cur = (cur + d + n) % n; place(); };
 
     let dragged = false;
@@ -1770,6 +1760,7 @@
       : null;
 
     draw();
+    mounts.push(light);
     return el('section', { id: 'b612-hall', class: 'b612-section b612-hall', 'aria-label': '成就殿堂' },
       secHead(perfects.length ? '100% 成就殿堂' : '成就最多精选', sub, tabs),
       flow,
@@ -2211,33 +2202,8 @@
     }, { passive: true });
   }
 
-  // 卡片跟着鼠标倾斜，反光和全息膜随角度移动
-  function initTilt(root) {
-    if (window.matchMedia('(pointer: coarse)').matches || calm.matches) return;
-    let last = null;
-    const reset = () => {
-      if (last) for (const v of ['--rx', '--ry', '--gx', '--gy']) last.style.removeProperty(v);
-      last = null;
-    };
-    root.addEventListener('pointermove', (e) => {
-      const card = e.target.closest('.b612-tilt');
-      if (card !== last) reset();
-      if (!card) return;
-      last = card;
-      const r = card.getBoundingClientRect();
-      const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
-      card.style.setProperty('--ry', `${((x - 0.5) * 20).toFixed(1)}deg`);
-      card.style.setProperty('--rx', `${((0.5 - y) * 16).toFixed(1)}deg`);
-      card.style.setProperty('--gx', `${(x * 100).toFixed(1)}%`);
-      card.style.setProperty('--gy', `${(y * 100).toFixed(1)}%`);
-    }, { passive: true });
-    root.addEventListener('pointerleave', reset);
-  }
-
-  function initRevealObserver(root) {
-    const sections = [...root.children].slice(1);
-    if (!sections.length || calm.matches || !('IntersectionObserver' in window)) return;
-    sections.forEach((sec) => sec.classList.add('b612-reveal'));
+  function makeReveal() {
+    if (calm.matches || !('IntersectionObserver' in window)) return () => {};
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) {
         if (!e.isIntersecting) continue;
@@ -2247,14 +2213,21 @@
         setTimeout(() => sec.classList.remove('is-entering'), 2600);
       }
     }, { rootMargin: '0px 0px -12% 0px' });
-    sections.forEach((sec) => io.observe(sec));
+    return (sec) => { sec.classList.add('b612-reveal'); io.observe(sec); };
   }
 
   // 特效等页面加载完、浏览器空闲时再启动，不和首屏抢时间
-  function startEffects() {
+  // 一样准备完再准备下一样：首屏画面 → 星云 → 卡片光效 → 光点等
+  function startEffects(cardsReady) {
     const idle = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 1200 }) : (fn) => setTimeout(fn, 60);
-    const jobs = [() => Space && Space.nebula(document.querySelector('.b612-main')), ...mounts];
-    const next = () => { const job = jobs.shift(); if (job) { job(); idle(next); } };
+    const atMost = (job, ms) => Promise.race([job, new Promise((r) => setTimeout(r, ms))]);
+    const jobs = [() => window.B612Perf && atMost(window.B612Perf.hero, 3000), () => Space && atMost(Space.nebula(document.querySelector('.b612-main')), 2000), () => atMost(cardsReady.then(() => Cards && Cards.start()), 2000), ...mounts];
+    const next = async () => {
+      const job = jobs.shift();
+      if (!job) return;
+      try { await job(); } catch (err) { console.warn('b612', err); }
+      idle(next);
+    };
     if (document.readyState === 'complete') idle(next);
     else window.addEventListener('load', () => idle(next), { once: true });
   }
@@ -2294,7 +2267,26 @@
     );
   }
 
+  // Windows 上浏览器第一次画某种渐变时，要先让显卡编译一下，滑到下面才编译就会顿大半秒。
+  // 所以趁首屏插画还没开始动，先在它背后把下面要用的几种画法各画一小块，几秒后拿走。手机和 Mac 没有这个问题，不画。
+  function warmPaint() {
+    if (!/Win/.test(navigator.userAgent) || window.matchMedia('(pointer: coarse)').matches) return;
+    const few = '#f0a8, #0af8 50%, #ff08', many = '#f0a, #0af8 20%, #ff08 40%, #0f08 60%, #f0f8 80%, #08f';
+    const box = el('div', { class: 'b612-warm', 'aria-hidden': 'true' });
+    for (const stops of [few, many]) {
+      for (const kind of ['conic-gradient(', 'linear-gradient(120deg, ', 'radial-gradient(circle, ']) {
+        for (const r of ['50%', '0']) box.append(el('i', { style: `border-radius:${r};background:${kind}${stops})` }));
+      }
+    }
+    box.append(el('i', { style: `border-radius:50%;opacity:.5;background:radial-gradient(circle, ${few})` }));
+    requestAnimationFrame(() => setTimeout(() => {
+      document.body.prepend(box);
+      setTimeout(() => box.remove(), 5000);
+    }));
+  }
+
   async function init() {
+    warmPaint();
     vault.replaceChildren(
       el('div', { class: 'b612-state is-loading' },
         el('span', { class: 'b612-pulse', 'aria-hidden': 'true' }),
@@ -2319,14 +2311,23 @@
     }
 
     const ps = computePersonalStats(data.games);
-    const overviewEl = renderOverview();
-    const parts = [overviewEl, renderDna(ps), renderFavorites(), renderGalaxy(ps), renderInsights(ps), renderRecent(), renderHall(), renderRare(), renderLibrary()].filter(Boolean);
-    vault.replaceChildren(...parts);
-    animateCounters(overviewEl);
+    const overviewEl = renderOverview(), reveal = makeReveal();
     initSpotlightCards(vault);
-    initTilt(vault);
-    initRevealObserver(vault);
-    startEffects();
+    vault.classList.add('is-filling'); // 放完之前高度先占着、页脚先藏着
+    vault.replaceChildren(overviewEl);
+    animateCounters(overviewEl);
+    // 一帧放一个区块，不在一帧里把整页排完
+    const breathe = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 120); });
+    for (const render of [() => renderDna(ps), renderFavorites, () => renderGalaxy(ps), () => renderInsights(ps), renderRecent, renderHall, renderRare, renderLibrary]) {
+      await breathe();
+      const sec = render();
+      if (!sec) continue;
+      reveal(sec);
+      vault.append(sec);
+    }
+    await breathe();
+    vault.classList.remove('is-filling');
+    startEffects(loadCards());
     requestAnimationFrame(() => initSectionSpy());
   }
 

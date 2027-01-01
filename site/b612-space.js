@@ -5,6 +5,8 @@
 window.B612Space = (() => {
   'use strict';
 
+  const Perf = window.B612Perf; // 画质总管，在 b612.js
+
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
   const coarse = window.matchMedia('(pointer: coarse)').matches;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -42,6 +44,7 @@ window.B612Space = (() => {
       raf = 0;
       if (!on()) return;
       raf = requestAnimationFrame(tick);
+      if (Perf) Perf.tick(now);
       const dt = Math.min(0.06, (now - last) / 1000);
       last = now;
       frame(now / 1000, dt);
@@ -156,7 +159,8 @@ window.B612Space = (() => {
     wrap.append(pin);
     main.prepend(wrap);
 
-    const gl = canvas.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'low-power' });
+    // 没有显卡加速的电脑不画动态星云，露出 CSS 里的渐变
+    const gl = canvas.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: !coarse });
     let prog = null;
     try {
       if (gl) [prog] = await Promise.all([makeProgramAsync(gl, QUAD_VS, NEBULA_FS), loadSky(gl)]);
@@ -186,7 +190,7 @@ window.B612Space = (() => {
       const k = first || !dt ? 1 : 1 - Math.exp(-dt * 1.6);
       first = false;
       cur.forEach((c, i) => { for (let n = 0; n < 3; n++) c[n] += (mood[i][n] - c[n]) * k; });
-      const scale = coarse ? 0.7 : 0.62;
+      const scale = coarse ? 0.7 : 0.62 * (Perf ? Perf.q : 1);
       const cw = Math.max(120, Math.round(pin.clientWidth * scale)), ch = Math.max(120, Math.round(pin.clientHeight * scale));
       if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; gl.viewport(0, 0, cw, ch); }
       gl.uniform2f(u.uR, cw, ch);
@@ -384,5 +388,5 @@ window.B612Space = (() => {
     return true;
   }
 
-  return { reduce, coarse, clamp, ease, loop, makeProgram, POINT_FS, nebula, swarm };
+  return { reduce, coarse, clamp, ease, loop, makeProgram, makeProgramAsync, POINT_FS, nebula, swarm };
 })();

@@ -677,7 +677,7 @@ await write('b612/index.html', `<!doctype html>
     </section>
 
     <section class="b612-main" aria-label="Steam 游戏与成就馆">
-      <div class="b612-vault" id="b612-vault"></div>
+      <div class="b612-vault" id="b612-vault" data-cards="${assetUrl('/b612-cards.js')}"></div>
     </section>
   </main>
 

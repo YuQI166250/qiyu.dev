@@ -83,9 +83,11 @@ body.is-b612 .back-top {
 
 /* 数据还没到：先占住高度、藏起页脚。否则网慢时一滑就到「底」，内容一出来人又回到了顶部附近 */
 @media (scripting: enabled) {
-  #b612-vault:empty, #b612-vault:has(> .is-loading) { min-height: 200vh; }
-  main:has(#b612-vault:empty, .b612-state.is-loading) ~ .site-footer { display: none; }
+  #b612-vault:empty, #b612-vault.is-filling, #b612-vault:has(> .is-loading) { min-height: 200vh; }
+  main:has(#b612-vault:empty, #b612-vault.is-filling, .b612-state.is-loading) ~ .site-footer { display: none; }
 }
+.b612-warm { position: absolute; left: 0; top: 0; z-index: -1; display: flex; pointer-events: none; }
+.b612-warm i { width: 14px; height: 14px; }
 .b612-state.is-loading { position: sticky; top: 38vh; align-self: start; }
 
 .b612-vault {
@@ -200,23 +202,17 @@ body.is-b612 .back-top {
 
 /* 1.1 专属星格档案（全息光晕卡片） */
 .b612-dna-card {
-  --mx: 50%; --my: 18%;
-  position: relative; overflow: hidden; border-radius: 30px; isolation: isolate;
-  /* 左侧压暗放字，右侧露出行星 */
-  background:
-    linear-gradient(90deg, rgb(12 11 42 / .93) 0%, rgb(12 11 42 / .84) 40%, rgb(12 11 42 / .3) 62%, transparent 78%),
-    #0d1236 url(/assets/hero/b612-passport.webp) 100% 70% / cover no-repeat;
+  position: relative; overflow: hidden; border-radius: 30px; isolation: isolate; background: #0d1236;
   box-shadow: 0 34px 90px rgb(4 4 26 / .6);
-  transition: transform .18s ease-out;
 }
-/* 全息反光跟着鼠标走 */
+.b612-dna-scene { position: absolute; inset: 0; z-index: -1; background: url(/assets/hero/b612-passport.webp) 100% 70% / cover no-repeat; }
 .b612-dna-card::after {
   content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; mix-blend-mode: color-dodge; opacity: .3;
-  background: linear-gradient(115deg, transparent 30%, rgb(255 120 196 / .5) 42%, rgb(255 226 130 / .4) 48%, rgb(120 240 255 / .42) 55%, rgb(190 130 255 / .5) 62%, transparent 74%) var(--mx) var(--my) / 300% 300%;
+  background: linear-gradient(115deg, transparent 30%, rgb(255 120 196 / .5) 42%, rgb(255 226 130 / .4) 48%, rgb(120 240 255 / .42) 55%, rgb(190 130 255 / .5) 62%, transparent 74%) 50% 18% / 300% 300%;
   box-shadow: inset 0 0 0 1.5px rgb(255 226 190 / .8);
-  transition: background-position .25s ease-out;
 }
-.b612-dna-inner { min-height: 400px; padding: clamp(24px, 3.4vw, 44px); display: flex; flex-direction: column; justify-content: space-between; gap: 32px; }
+/* 左侧压暗放字，右侧露出行星 */
+.b612-dna-inner { background: linear-gradient(90deg, rgb(12 11 42 / .93) 0%, rgb(12 11 42 / .84) 40%, rgb(12 11 42 / .3) 62%, transparent 78%); min-height: 400px; padding: clamp(24px, 3.4vw, 44px); display: flex; flex-direction: column; justify-content: space-between; gap: 32px; }
 .b612-dna-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
 .b612-dna-head-main { min-width: 0; flex: 1 1 320px; }
 .b612-dna-eyebrow { display: flex; gap: 4px 18px; flex-wrap: wrap; margin-bottom: 14px; font-size: 13.5px; color: #dfe2f8; }
@@ -601,13 +597,13 @@ body.is-b612 .back-top {
 .b612-gem.tier-rare, .b612-gem.tier-common { --c1: #a4e6ff; --c2: #7fb0ff; --c3: #9affd8; }
 .b612-gem-orb { --d: 72px; position: relative; flex: none; width: var(--d); height: var(--d); display: grid; place-items: center; isolation: isolate; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .3s ease-out; }
 .b612-gem-orb::before, .b612-gem-orb::after { content: ""; position: absolute; border-radius: 50%; }
-.b612-gem-orb::before { inset: -26%; z-index: -2; background: radial-gradient(closest-side, color-mix(in srgb, var(--c2) 70%, transparent), transparent); opacity: .5; transition: opacity .3s; }
+.b612-gem-orb::before { inset: -26%; z-index: -2; background: radial-gradient(closest-side, var(--c2), transparent); opacity: .35; transition: opacity .3s; }
 .b612-gem-orb::after {
   inset: 0; z-index: -1; background: conic-gradient(var(--c1), var(--c2), var(--c3), transparent 78%, var(--c1));
   -webkit-mask: radial-gradient(closest-side, rgb(0 0 0 / .16) calc(100% - 5px), #000 calc(100% - 3.5px)); mask: radial-gradient(closest-side, rgb(0 0 0 / .16) calc(100% - 5px), #000 calc(100% - 3.5px));
   animation: b612-spin 9s calc(var(--i) * -1.3s) linear infinite;
 }
-.b612-gem:hover .b612-gem-orb::before { opacity: 1; }
+.b612-gem:hover .b612-gem-orb::before { opacity: .7; }
 .b612-gem:hover .b612-gem-orb { transform: scale(1.08) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
 .b612-gem-icon { width: 64%; height: 64%; border-radius: 50%; object-fit: cover; background: #14112f; box-shadow: 0 8px 22px rgb(3 3 22 / .6); }
 .b612-gem-text { min-width: 0; }
@@ -779,7 +775,8 @@ body.is-b612 .back-top {
   .b612-vault { width: calc(100% - 36px); }
   .b612-dna-grid { gap: 18px 16px; }
   .b612-dna-v { font-size: 20px; }
-  .b612-dna-card { background: linear-gradient(0deg, rgb(12 11 42 / .9) 0%, rgb(12 11 42 / .72) 60%, rgb(12 11 42 / .5) 100%), #0d1236 url(/assets/hero/b612-passport.webp) 16% 50% / cover no-repeat; }
+  .b612-dna-inner { background: linear-gradient(0deg, rgb(12 11 42 / .9) 0%, rgb(12 11 42 / .72) 60%, rgb(12 11 42 / .5) 100%); }
+  .b612-dna-scene { background-position: 16% 50%; }
   .b612-passport-btn { width: 100%; justify-content: center; }
   .b612-swarm { height: 440px; }
   .b612-stats { width: 100%; justify-content: space-between; gap: 12px; }
@@ -824,4 +821,60 @@ body.is-b612 .back-top {
   .b612-poster-art, .b612-poster:hover .b612-poster-art, .b612-gem-orb, .b612-gem:hover .b612-gem-orb, .b612-saga-poster, .b612-flow-card.is-center .b612-flow-face { transform: none; }
   .b612-saga-bg, .b612-gem:not(.is-top) .b612-gem-orb::after { animation: none; }
   .b612-flow-card.is-far { visibility: hidden; }
+}
+
+/* 电脑版卡片特效：光效在 b612-cards.js，这里是立体倾斜、景深、海报底光和发牌入场。--k 是亮起的程度，--px / --py 是鼠标位置 */
+.b612-dna-wrap, .b612-saga-wrap, .b612-gem { position: relative; }
+.b612-fx, .b612-ambi { position: absolute; pointer-events: none; max-width: none; }
+.b612-fx { z-index: 4; }
+.b612-ambi { z-index: -1; object-fit: cover; border-radius: 24px; filter: blur(34px) saturate(1.9) brightness(1.15); opacity: calc(var(--k, 0) * .9); }
+.has-tilt .b612-dna-wrap, .has-tilt .b612-saga-wrap { perspective: 1500px; }
+.has-tilt .is-fx { z-index: 3; }
+.has-tilt .is-fx.b612-poster {
+  position: relative;
+  --pose: translateY(calc(var(--k, 0) * -10px)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(calc(1 + var(--k, 0) * .06));
+}
+.has-tilt .b612-poster { position: relative; }
+.has-tilt .b612-poster-info { position: relative; z-index: 1; } /* 不被海报的阴影压暗 */
+.has-tilt .is-fx.b612-flow-card { --pose: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+.has-tilt .is-fx.b612-gem { --pose: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(calc(1 + var(--k, 0) * .07)); }
+.has-tilt .is-fx:is(.b612-saga-wrap, .b612-dna-wrap) { --pose: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+.has-tilt .is-fx :is(.b612-poster-art, .b612-gem-orb, .b612-saga, .b612-dna-card), .has-tilt .is-fx.b612-flow-card .b612-flow-face { transform: var(--pose); transition: box-shadow .3s, filter .6s; will-change: transform; }
+.has-tilt .is-fx > .b612-fx { transform: var(--pose); will-change: transform; }
+.has-tilt .is-fx > .b612-ambi { transform: var(--pose) scale(1.07); will-change: transform, opacity; }
+.has-tilt .is-fx.b612-flow-card > .b612-ambi { transform: translateZ(-40px) var(--pose) scale(1.1); }
+.has-tilt .is-fx.b612-flow-card > .b612-fx { transform: var(--pose) translateZ(1px); }
+
+/* 景深：海报里的画、星格档案的行星、剧照各自往后退一层 */
+.has-tilt .is-fx :is(.b612-poster-art, .b612-flow-face) > img { transform: scale(calc(1 + var(--k, 0) * .09)) translate(calc(var(--px, 0) * -14px), calc(var(--py, 0) * -14px)); will-change: transform; }
+.has-tilt .is-fx .b612-poster-over { transform: translate(calc(var(--px, 0) * 9px), calc(var(--py, 0) * 7px)); transition: opacity .28s; }
+.has-tilt .b612-dna-scene { inset: -4%; }
+.has-tilt .is-fx .b612-dna-scene { transform: translate(calc(var(--px, 0) * -38px), calc(var(--py, 0) * -22px)); will-change: transform; }
+.has-tilt .is-fx .b612-saga-scene { transition: none; will-change: transform; }
+.has-tilt .is-fx .b612-saga-poster { transition: none; transform: perspective(900px) translate(calc(var(--px) * 16px), calc(var(--py) * 10px)) rotateY(calc(var(--px) * 24deg)) rotateX(calc(var(--py) * -18deg)); }
+.has-tilt .b612-saga { --px: inherit; --py: inherit; }
+.has-tilt .b612-saga-wrap { --px: 0; --py: 0; }
+
+/* 有 WebGL 光效时，旧的反光和全息膜让位 */
+.has-card-light .is-fx :is(.b612-glare, .b612-poster-art > .b612-foil, .b612-flow-face > .b612-foil) { opacity: 0; animation: none; }
+.has-card-light .is-fx .b612-dna-card::after { background: none; }
+.has-card-light .is-fx .b612-saga::after { box-shadow: none; }
+
+/* 鼠标附近的其他海报，边缘也被照亮 */
+.has-tilt .b612-poster-art::before {
+  content: ""; position: absolute; inset: 0; z-index: 3; padding: 2px; border-radius: inherit; pointer-events: none; opacity: var(--le, 0);
+  background: radial-gradient(210px circle at var(--lx, 0) var(--ly, 0), #fff3da, #ffb3dc 34%, #9cc4ff 64%, transparent);
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+/* 发牌入场：海报从星空里翻出来，再扫过一道光 */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .b612-poster-grid .b612-poster, .is-entering .b612-recent-row .b612-poster { animation: b612-deal 1s calc(var(--i) * 48ms) cubic-bezier(.16, 1, .3, 1) backwards; }
+  .b612-poster-grid .b612-glare, .is-entering .b612-recent-row .b612-glare { animation: b612-sweep 1.1s calc(.34s + var(--i) * 48ms) ease-out backwards; }
+  .b612-reveal:not(.is-visible) .b612-poster-grid :is(.b612-poster, .b612-glare) { animation: none; }
+}
+@keyframes b612-deal { from { opacity: 0; transform: perspective(900px) translate3d(0, 90px, -160px) rotateX(-34deg) rotateY(38deg); } }
+@keyframes b612-sweep {
+  from { opacity: 1; transform: translateX(-120%); background: linear-gradient(105deg, transparent 20%, rgb(255 255 255 / .9) 50%, transparent 80%); }
+  to { opacity: 1; transform: translateX(120%); background: linear-gradient(105deg, transparent 20%, rgb(255 255 255 / .9) 50%, transparent 80%); }
 }

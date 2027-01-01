@@ -5,6 +5,41 @@
 //    石台星盘的转光与光环，并让悬崖下的云海真正飘动（不做水波扭曲与水面涟漪）；
 // 3) 上层星夜微光画布（.b612-layer）：原画星点闪烁、金色星河微尘、随风飘过的玫瑰花瓣、石台星萤、行星环碎光与彩色流星（隔一阵下一场流星雨）。
 // 离屏、后台或开启「减少动态效果」时自动暂停绘制；切回海边时隐去并释放画布。
+
+// 画质总管：星空的各个特效共用。电脑跟不上时一级级降低特效的清晰度，降了也没用（比如省电模式本来就限 30 帧）就还原。
+window.B612Perf = (() => {
+  'use strict';
+  const STEPS = [1, 0.78, 0.6, 0.45], coarse = window.matchMedia('(pointer: coarse)').matches;
+  let step = 0, last = 0, gaps = [], start = 0, locked = false, hold = 0;
+  let heroDone;
+  const api = {
+    q: 1,
+    hero: new Promise((r) => { heroDone = r; }), // 首屏画面准备好了，后面的特效再开始准备，免得挤在一起
+    heroDone: () => heroDone(),
+    // 刚启动、刚换清晰度的那一会儿不算数
+    wait(ms) { hold = Math.max(hold, performance.now() + ms); },
+    tick(now) { // 每个特效的每一帧都会调用，同一帧只算一次
+      const gap = now - last;
+      if (gap <= 0 || coarse || locked) return;
+      last = now;
+      if (gap > 250 || now < hold) { gaps = []; return; }
+      gaps.push(gap);
+      if (gaps.length < 60) return;
+      const mid = gaps.sort((a, b) => a - b)[30]; // 看中间值，偶尔顿一下不算
+      gaps = [];
+      if (mid < 22) return;
+      if (step < STEPS.length - 1) { if (!step) start = mid; step++; } else {
+        locked = true;
+        if (start < 37 && mid > start * 0.9) step = 0; // 清晰度不是瓶颈
+      }
+      api.q = STEPS[step];
+      api.wait(500);
+    },
+  };
+  api.wait(2500);
+  return api;
+})();
+
 (() => {
   'use strict';
 
@@ -16,6 +51,7 @@
   const isB612 = () => document.documentElement.dataset.time === 'b612';
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const coarse = window.matchMedia('(pointer: coarse)').matches;
+  const Perf = window.B612Perf;
 
   // ---------- 1. 画中可点区域（按 B-612 V4 绚丽浪漫星象台原图像素实测） ----------
   const SPOTS = {
@@ -529,8 +565,8 @@
     glCanvas = document.createElement('canvas');
     glCanvas.className = 'b612-gl';
     glCanvas.setAttribute('aria-hidden', 'true');
-    gl = glCanvas.getContext('webgl', { antialias: false, alpha: true, premultipliedAlpha: false, powerPreference: 'low-power' });
-    if (!gl) { glState = 'off'; return; }
+    gl = glCanvas.getContext('webgl', { antialias: false, alpha: true, premultipliedAlpha: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: !coarse }); // 没有显卡加速的电脑：只留静态插画和花瓣
+    if (!gl) { glState = 'off'; Perf.heroDone(); return; }
     try {
       const parallel = gl.getExtension('KHR_parallel_shader_compile');
       glProg = gl.createProgram();
@@ -546,7 +582,7 @@
       }
       if (!gl.getProgramParameter(glProg, gl.LINK_STATUS)) throw new Error('b612 webgl link');
     } catch (err) {
-      glState = 'off'; gl = null; return;
+      glState = 'off'; gl = null; Perf.heroDone(); return;
     }
     gl.useProgram(glProg);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -587,11 +623,12 @@
       glKind = wantKind;
       glReady = true;
     } catch (err) { /* 加载失败时自动保留下方静态插画 */ }
+    Perf.heroDone();
   }
   function drawGl(t, k) {
     if (!glReady || !gl || !anchors || !w || !h) return;
-    const gw = Math.round(w * Math.min(dpr, coarse ? 1.25 : 1.5));
-    const gh = Math.round(h * Math.min(dpr, coarse ? 1.25 : 1.5));
+    const gs = Math.min(dpr, coarse ? 1.25 : 1.5) * Perf.q;
+    const gw = Math.round(w * gs), gh = Math.round(h * gs);
     if (gw !== glW || gh !== glH) {
       glW = glCanvas.width = gw;
       glH = glCanvas.height = gh;
@@ -631,12 +668,15 @@
   const rand = (a, b) => a + Math.random() * (b - a);
   const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
   const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 120));
+  const breathe = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 300 }) : setTimeout(r, 30)));
+  // 小贴图在内存里画，不用等显卡（显卡正忙着编译时，等一次要卡两三百毫秒）
+  const inMemory = { willReadFrequently: !coarse };
 
   // ---- 发光贴图 ----
   function makeGlow(rgb, size = 64) {
     const c = document.createElement('canvas');
     c.width = c.height = size;
-    const g = c.getContext('2d');
+    const g = c.getContext('2d', inMemory);
     const r = size / 2;
     const grad = g.createRadialGradient(r, r, 0, r, r, r);
     grad.addColorStop(0, `rgba(${rgb}, 1)`);
@@ -649,10 +689,10 @@
   }
   // 星芒：仿望远镜照片里的衍射光。四道极细的长芒越往外越淡，芒尖一侧偏冷一侧偏暖，中间是柔和的光核和一圈很淡的虹晕。
   // 逐像素算好存成贴图，放大也不会有硬边
-  function makeFlare(rgb, size = 256) {
+  async function makeFlare(rgb, size = 256) {
     const c = document.createElement('canvas');
     c.width = c.height = size;
-    const g = c.getContext('2d');
+    const g = c.getContext('2d', inMemory);
     const im = g.createImageData(size, size), px = im.data;
     const base = rgb.split(',').map(Number), cold = [176, 214, 255], rose = [255, 196, 214];
     const spike = (along, across, len) => {
@@ -661,6 +701,7 @@
       return Math.pow(1 - d, 3) * Math.exp(-Math.abs(across) / (0.0045 + 0.012 * Math.pow(1 - d, 5)));
     };
     for (let j = 0, i = 0; j < size; j++) {
+      if (j && j % 64 === 0) await breathe(); // 分四段算，慢电脑上也不会卡住
       for (let k = 0; k < size; k++, i += 4) {
         const x = (k + 0.5) / size * 2 - 1, y = (j + 0.5) / size * 2 - 1;
         const r2 = x * x + y * y, rr = Math.sqrt(r2);
@@ -688,7 +729,7 @@
   function makePetal(inner, outer, blur) {
     const size = 96, c = document.createElement('canvas');
     c.width = c.height = size;
-    const g = c.getContext('2d');
+    const g = c.getContext('2d', inMemory);
     const paint = () => {
       const grad = g.createRadialGradient(0, 24, 3, 0, 0, 44);
       grad.addColorStop(0, `rgb(${inner})`);
@@ -721,15 +762,18 @@
   const petalArt = { near: [], far: [] };
   const ringDust = [];
   const glows = {};
-  let flareWarm = null, flareCool = null, assetsReady = false;
+  let flareWarm = null, flareCool = null, assetsJob = null;
   const glowCache = new Map();
   let spawnMeteor = null, spawnPetalBurst = null;
-  function ensureAssets() {
-    if (assetsReady) return;
-    assetsReady = true;
+  // 贴图分几次做，中间让浏览器喘口气
+  function ensureAssets() { return assetsJob || (assetsJob = makeAssets()); }
+  async function makeAssets() {
     for (const [k, rgb] of Object.entries(TINT)) glows[k] = makeGlow(rgb);
-    flareWarm = makeFlare(TINT.warm);
-    flareCool = makeFlare(TINT.cool);
+    await breathe();
+    flareWarm = await makeFlare(TINT.warm);
+    await breathe();
+    flareCool = await makeFlare(TINT.cool);
+    await breathe();
     for (const [inner, outer] of [['176, 22, 62', '240, 92, 128'], ['206, 52, 96', '255, 146, 172'], ['150, 14, 48', '222, 62, 98']]) {
       petalArt.far.push(makePetal(inner, outer, 0));
       petalArt.near.push(makePetal(inner, outer, 9));
@@ -788,7 +832,7 @@
   const scanning = { desktop: false, mobile: false };
 
   async function scanStars(el, kind) {
-    ensureAssets();
+    await ensureAssets();
     const geo = SKY[kind];
     const W = geo.width, H = Math.round(W * el.naturalHeight / el.naturalWidth);
     const c = document.createElement('canvas');
@@ -1240,6 +1284,7 @@
 
   function frame(now) {
     raf = requestAnimationFrame(frame);
+    Perf.tick(now);
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const t = now / 1000;
@@ -1273,10 +1318,25 @@
     }
   }
 
+  // 第一次启动：先让插画显示出来，再一样样准备，最后才开始逐帧画
+  let warm = false, warming = false;
+  async function warmUp() {
+    if (warming) return;
+    warming = true;
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+    await ensureAssets();
+    await breathe();
+    if (isB612()) await Promise.race([initGl(), new Promise((r) => setTimeout(r, 1500))]);
+    await breathe();
+    warm = true;
+    update();
+  }
+
   function update() {
     const active = (isB612() || b612Strength >= 0.01) && visible && !document.hidden && !reduceMotion.matches;
-    if (active && !running) {
-      ensureAssets();
+    if (reduceMotion.matches) Perf.heroDone();
+    if (active && !warm) warmUp();
+    else if (active && !running) {
       if (isB612() && glState === 'idle') initGl();
       if (!canvas.width || !canvas.height) sizeCanvas();
       running = true; last = performance.now(); raf = requestAnimationFrame(frame);
