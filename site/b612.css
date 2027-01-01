@@ -70,13 +70,23 @@ body.is-b612 .back-top {
 }
 .b612-nebula {
   position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 110px, #000 calc(100% - 260px), transparent 100%);
-  mask-image: linear-gradient(180deg, transparent 0, #000 110px, #000 calc(100% - 260px), transparent 100%);
 }
+/* 上下两头用底色渐变盖住来淡出。不要给整页高的元素加 mask：iPhone 上一张遮罩要近 200MB，会让 Safari 崩溃重载 */
+.b612-nebula::before, .b612-nebula::after { content: ""; position: absolute; left: 0; right: 0; z-index: 1; }
+.b612-nebula::before { top: 0; height: 110px; background: linear-gradient(180deg, #0c1226, rgb(12 18 38 / 0)); }
+.b612-nebula::after { bottom: 0; height: 260px; background: linear-gradient(0deg, #0a1022, rgb(10 16 34 / 0)); }
 .b612-nebula-pin { position: sticky; top: 0; height: 100vh; overflow: hidden; }
 .b612-nebula canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s; }
 .b612-nebula canvas.is-on { opacity: 1; }
 .b612-nebula-stars { position: absolute; left: 0; right: 0; top: 0; bottom: -960px; background-size: 960px 960px; will-change: transform; }
+.b612-nebula-stars.is-still { bottom: 0; will-change: auto; }
+
+/* 数据还没到：先占住高度、藏起页脚。否则网慢时一滑就到「底」，内容一出来人又回到了顶部附近 */
+@media (scripting: enabled) {
+  #b612-vault:empty, #b612-vault:has(> .is-loading) { min-height: 200vh; }
+  main:has(#b612-vault:empty, .b612-state.is-loading) ~ .site-footer { display: none; }
+}
+.b612-state.is-loading { position: sticky; top: 38vh; align-self: start; }
 
 .b612-vault {
   width: min(1200px, calc(100% - 48px)); margin-inline: auto;
@@ -807,4 +817,11 @@ body.is-b612 .back-top {
   .b612-ach-row { align-items: flex-start; flex-wrap: wrap; }
   .b612-ach-side { flex-direction: row; align-items: center; width: 100%; justify-content: flex-end; }
 }
-@media (hover: none) { .b612-poster-over { display: none; } }
+/* 触屏：没有悬停倾斜，去掉立体变换和大图的常驻动画，少占手机内存 */
+@media (hover: none) {
+  .b612-poster-over { display: none; }
+  .b612-poster, .b612-gem { perspective: none; }
+  .b612-poster-art, .b612-poster:hover .b612-poster-art, .b612-gem-orb, .b612-gem:hover .b612-gem-orb, .b612-saga-poster, .b612-flow-card.is-center .b612-flow-face { transform: none; }
+  .b612-saga-bg, .b612-gem:not(.is-top) .b612-gem-orb::after { animation: none; }
+  .b612-flow-card.is-far { visibility: hidden; }
+}

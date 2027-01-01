@@ -34,14 +34,14 @@ window.B612Space = (() => {
   }
 
   // 逐帧循环：el 进入视口附近才跑
-  function loop(el, frame, every = 1) {
-    let visible = false, raf = 0, last = 0, n = 0;
+  // onPause：滑出视口时调用，触屏上用来释放画布内存
+  function loop(el, frame, onPause) {
+    let visible = false, raf = 0, last = 0;
     const on = () => visible && !document.hidden && !reduce.matches;
     const tick = (now) => {
       raf = 0;
       if (!on()) return;
       raf = requestAnimationFrame(tick);
-      if (n++ % every) return;
       const dt = Math.min(0.06, (now - last) / 1000);
       last = now;
       frame(now / 1000, dt);
@@ -51,11 +51,12 @@ window.B612Space = (() => {
     };
     new IntersectionObserver((entries) => {
       visible = entries[entries.length - 1].isIntersecting;
+      if (!visible && onPause && coarse && !reduce.matches) onPause();
       sync();
     }).observe(el);
     document.addEventListener('visibilitychange', sync);
     reduce.addEventListener('change', () => { if (reduce.matches) frame(performance.now() / 1000, 0); else sync(); });
-    return { redraw() { if (!on()) frame(performance.now() / 1000, 0); } };
+    return { redraw() { if (!on() && (reduce.matches || !coarse)) frame(performance.now() / 1000, 0); } }; // 触屏上看不见时不画，免得又把画布内存占回来
   }
 
   // ---------- 背景星云 ----------
@@ -144,9 +145,10 @@ window.B612Space = (() => {
     pin.className = 'b612-nebula-pin';
     const canvas = document.createElement('canvas');
     const TILE = 960;
-    const layers = [[0.06, 260, 0.9], [0.16, 60, 1.5]].map(([speed, count, max]) => {
+    // 触屏只用一层不动的星点，省下两张比屏幕还大的图层
+    const layers = (coarse ? [[0, 320, 1.3]] : [[0.06, 260, 0.9], [0.16, 60, 1.5]]).map(([speed, count, max]) => {
       const div = document.createElement('div');
-      div.className = 'b612-nebula-stars';
+      div.className = `b612-nebula-stars${speed ? '' : ' is-still'}`;
       starTile(div, TILE, count, max);
       return { div, speed };
     });
@@ -176,7 +178,7 @@ window.B612Space = (() => {
 
     const run = loop(wrap, (t, dt) => {
       const depth = -wrap.getBoundingClientRect().top;
-      for (const l of layers) l.div.style.transform = `translate3d(0, ${-(((depth * l.speed) % TILE) + TILE) % TILE}px, 0)`;
+      for (const l of layers) if (l.speed) l.div.style.transform = `translate3d(0, ${-(((depth * l.speed) % TILE) + TILE) % TILE}px, 0)`;
       if (!prog) return;
       const mid = window.innerHeight * 0.5;
       let mood = MOODS['b612-overview'];
@@ -195,6 +197,7 @@ window.B612Space = (() => {
     });
     run.redraw();
     canvas.classList.add('is-on');
+    canvas.addEventListener('webglcontextlost', () => canvas.classList.remove('is-on')); // 被系统收回显存时露出底下的渐变
     if (reduce.matches) {
       let queued = 0;
       window.addEventListener('scroll', () => { cancelAnimationFrame(queued); queued = requestAnimationFrame(run.redraw); }, { passive: true });
@@ -286,7 +289,7 @@ window.B612Space = (() => {
     function resize() {
       const r = stage.getBoundingClientRect();
       w = Math.max(1, r.width); h = Math.max(1, r.height);
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
       gl.viewport(0, 0, canvas.width, canvas.height);
     }
@@ -373,7 +376,7 @@ window.B612Space = (() => {
       text = textPoints(label, N, font);
       if (!text) shape = 'galaxy';
       resize();
-      const run = loop(stage, frame);
+      const run = loop(stage, frame, () => { canvas.width = canvas.height = 1; w = 0; });
       new ResizeObserver(() => { resize(); run.redraw(); }).observe(stage);
       run.redraw();
       since = -1;

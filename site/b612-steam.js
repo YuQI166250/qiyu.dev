@@ -2296,13 +2296,13 @@
 
   async function init() {
     vault.replaceChildren(
-      el('div', { class: 'b612-state' },
+      el('div', { class: 'b612-state is-loading' },
         el('span', { class: 'b612-pulse', 'aria-hidden': 'true' }),
         el('p', { class: 'b612-state-desc', text: '正在从星海打捞游戏与成就记录…' })
       )
     );
     try {
-      const res = await fetch('/b612/steam-data.json', { cache: 'no-cache' });
+      const res = await fetch('/b612/steam-data.json') /* 页面开头已经预加载 */;
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       data = await res.json();
     } catch {

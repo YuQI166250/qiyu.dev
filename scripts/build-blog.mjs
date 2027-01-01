@@ -622,6 +622,7 @@ await write('b612/index.html', `<!doctype html>
   <link rel="stylesheet" href="${assetUrl('/styles.css')}">
   <link rel="stylesheet" href="${assetUrl('/b612.css')}">
   <link rel="preload" href="/assets/fonts/title-font.woff" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="/b612/steam-data.json" as="fetch" type="application/json" crossorigin>
   <link rel="preload" as="image" media="(min-width: 641px) and (min-aspect-ratio: 3/4)" imagesrcset="/assets/hero/hero-b612-desktop-1200.webp 1200w, /assets/hero/hero-b612-desktop.webp 1776w, /assets/hero/hero-b612-desktop-2x.webp 2688w" imagesizes="(max-width: 640px) 100vw, 1776px" fetchpriority="high">
   <link rel="preload" as="image" media="(max-width: 640px), (max-aspect-ratio: 3/4)" imagesrcset="/assets/hero/hero-b612-mobile.webp 864w, /assets/hero/hero-b612-mobile-2x.webp 1728w" imagesizes="170vw" fetchpriority="high">
   <link rel="alternate" type="application/rss+xml" title="${SITE_NAME}" href="/feed.xml">

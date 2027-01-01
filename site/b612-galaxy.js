@@ -178,7 +178,7 @@ window.B612Galaxy = (() => {
     function resize() {
       const r = stage.getBoundingClientRect();
       w = Math.max(1, r.width); h = Math.max(1, r.height);
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
       for (const c of [dust, canvas]) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
       if (gl) gl.viewport(0, 0, dust.width, dust.height);
       const narrow = w < 640;
@@ -399,7 +399,7 @@ window.B612Galaxy = (() => {
       zoomTo(cam.tzoom * Math.exp(-e.deltaY * 0.0022));
     }, { passive: false });
 
-    const run = S.loop(stage, frame);
+    const run = S.loop(stage, frame, () => { for (const c of [dust, canvas]) c.width = c.height = 1; w = 0; });
     resize();
     new ResizeObserver(() => { resize(); run.redraw(); }).observe(stage);
     new IntersectionObserver((entries, io) => {
