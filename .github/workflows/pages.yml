@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: '0 4 * * *'
+    - cron: '17 */2 * * *'
   workflow_dispatch:
 
 permissions:
@@ -31,6 +31,10 @@ jobs:
           STEAM_API_KEY: ${{ secrets.STEAM_API_KEY }}
           STEAM_HIDDEN_APPIDS: ${{ secrets.STEAM_HIDDEN_APPIDS }}
         run: node scripts/sync-steam.mjs || true
+      - name: Update encrypted visitor book
+        env:
+          CF_ANALYTICS_TOKEN: ${{ secrets.CF_ANALYTICS_TOKEN }}
+        run: node scripts/sync-visitors.mjs || true
       - name: Build blog pages
         run: node scripts/build-blog.mjs
       - uses: actions/upload-pages-artifact@v3

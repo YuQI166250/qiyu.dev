@@ -28,6 +28,8 @@
   let searchQuery = '';
   let activeTocObserver = null;
   let lightbox = null;
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const light = (on) => window.IslandScene?.light(on);
 
   const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -101,6 +103,7 @@
     const raw = (location.hash || '').replace(/^#/, '');
     if (!raw || raw === 'all') return { view: 'all', value: '' };
     if (raw === 'archive') return { view: 'archive', value: '' };
+    if (raw === 'visitors') return { view: 'visitors', value: '' };
     const m = /^(post|cat|tag)=(.+)$/.exec(raw);
     if (!m) return { view: 'all', value: '' };
     try {
@@ -115,13 +118,6 @@
     return `${ICON.date}<time datetime="${esc(p.date)}">${esc(p.date)}</time>`
       + `<span class="dot" aria-hidden="true">·</span>${ICON.category}<a href="#cat=${encodeURIComponent(p.category)}">${esc(p.category)}</a>`
       + (tags.length ? `<span class="dot" aria-hidden="true">·</span>${ICON.tag}<span class="post-tags">${tags.map((t) => `<a href="#tag=${encodeURIComponent(t)}">${esc(t)}</a>`).join(' / ')}</span>` : '');
-  };
-
-  const badges = (p) => {
-    const items = [];
-    if (p.pin) items.push('<span class="island-pill island-pill-pin">置顶</span>');
-    if (p.draft) items.push('<span class="island-pill island-pill-draft">草稿</span>');
-    return items.length ? `<div class="island-pill-row">${items.join('')}</div>` : '';
   };
 
   const copyText = (text, btn, defaultLabel) => {
@@ -239,15 +235,20 @@
 
   const leaveIsland = () => {
     disconnectToc();
+    closeVisitors();
     clearSavedKey();
     vaultData = null;
     searchQuery = '';
+    light(false);
+    document.body.classList.remove('is-reading');
+    window.scrollTo(0, 0);
     app.innerHTML = '';
     app.hidden = true;
     gate.hidden = false;
     passInput.value = '';
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
-    setMsg('已离开小岛，本机钥匙已清除。', 'ok');
+    gate.classList.remove('is-opening');
+    setMsg('灯塔熄了，这台设备上的钥匙也清掉了。', 'ok');
     passInput.focus({ preventScroll: true });
   };
 
@@ -266,51 +267,50 @@
     return list;
   };
 
-  const renderSidebar = (posts, route, activePost) => {
-    const cats = countBy(posts, 'category');
+  const bookButton = () => (vaultData.visitorKey ? `<a class="island-book-btn" href="#visitors">
+        <span><strong>小世界访客簿</strong><small>看看最近谁来过</small></span>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg>
+      </a>` : '');
+
+  // 上岸后的第一屏：按现在几点说一句话，再数数这座岛有多少天了
+  const greeting = () => {
+    const h = new Date().getHours();
+    if (h < 5) return '很晚了，海浪还醒着。';
+    if (h < 9) return '外面天亮了，岛上还给你留着灯。';
+    if (h < 17) return '外面是白天，岛上一直是夜里。';
+    if (h < 21) return '天黑了，灯塔给你亮着。';
+    return '今晚的海在发光，坐一会儿吧。';
+  };
+  const renderShore = (posts) => {
+    const first = posts.map((p) => String(p.date || '')).filter(Boolean).sort()[0];
+    const days = first ? Math.max(1, Math.floor((Date.now() - new Date(`${first}T00:00:00+08:00`)) / 864e5) + 1) : 1;
+    return `<section class="isle-shore">
+      <h1 class="isle-title">QIYU的无人小岛</h1>
+      <p class="isle-sub">${greeting()}</p>
+      <p class="isle-days">上岛第 <b>${days}</b> 天，写了 <b>${posts.length}</b> 篇</p>
+    </section>`;
+  };
+
+  const renderDeck = (posts, route) => {
+    const on = (yes) => (yes ? ' class="is-active"' : '');
     const tags = countBy(posts, 'tags');
-    const toc = activePost?.toc || [];
-    const tocHtml = toc.length >= 2
-      ? `<nav class="side-card toc" aria-label="本文目录">
-          <h2 class="side-title">${ICON.toc}本文目录</h2>
-          <ol>${toc.map((t) => `<li class="toc-l${t.level}"><a href="#${esc(t.id)}">${esc(t.text)}</a></li>`).join('')}</ol>
-        </nav>`
-      : '';
-
-    const headCard = `<div class="side-card island-head-card">
-      <div class="island-head-top">
-        <span class="island-badge">仅自己可见</span>
-        <button type="button" class="island-btn island-btn-ghost" id="island-lock-btn">离开小岛</button>
-      </div>
-      <p class="island-brand">无人岛</p>
-      <p class="island-stats">共 ${posts.length} 篇私密记录${vaultData.updatedAt ? `<br>最近打包：${esc(vaultData.updatedAt)}` : ''}</p>
-      <div class="island-tabs" role="tablist" aria-label="无人岛视图">
-        <a class="island-tab${route.view === 'all' || route.view === 'cat' || route.view === 'tag' ? ' is-active' : ''}" href="#all">全部</a>
+    return `<nav class="isle-deck" aria-label="岛上导航">
+      <div class="isle-tools">
+        <a class="island-tab${route.view === 'archive' ? '' : ' is-active'}" href="#all">文章</a>
         <a class="island-tab${route.view === 'archive' ? ' is-active' : ''}" href="#archive">归档</a>
+        <div class="island-search-wrap">
+          <label class="sr-only" for="island-search">搜索岛上的字</label>
+          <input type="search" id="island-search" class="island-input island-input-compact" placeholder="搜索岛上的字" value="${esc(searchQuery)}" autocomplete="off">
+        </div>
+        <button type="button" class="island-btn" id="island-lock-btn">熄灯离岛</button>
       </div>
-      <div class="island-search-wrap">
-        <label class="sr-only" for="island-search">搜索岛上的字</label>
-        <input type="search" id="island-search" class="island-input island-input-compact" placeholder="搜索岛上的字…" value="${esc(searchQuery)}" autocomplete="off">
-      </div>
-    </div>`;
-
-    if (activePost && tocHtml) return headCard + tocHtml;
-
-    const catsHtml = cats.length
-      ? `<div class="side-card">
-          <h2 class="side-title">${ICON.category}分类</h2>
-          <ul class="side-list">${cats.map(([c, ps]) => `<li><a class="${route.view === 'cat' && route.value === c ? 'is-active' : ''}" href="#cat=${encodeURIComponent(c)}">${esc(c)}</a><span>${ps.length}</span></li>`).join('')}</ul>
-        </div>`
-      : '';
-
-    const tagsHtml = tags.length
-      ? `<div class="side-card">
-          <h2 class="side-title">${ICON.tag}标签</h2>
-          <p class="tag-cloud">${tags.slice(0, 18).map(([t, ps]) => `<a class="${route.view === 'tag' && route.value === t ? 'is-active' : ''}" href="#tag=${encodeURIComponent(t)}" data-weight="${Math.min(3, ps.length)}" title="${ps.length} 篇">${esc(t)}</a>`).join('')}</p>
-        </div>`
-      : '';
-
-    return headCard + catsHtml + tagsHtml;
+      ${bookButton()}
+      <ul class="isle-chips" aria-label="分类和标签">
+        ${countBy(posts, 'category').map(([c, ps]) => `<li><a${on(route.view === 'cat' && route.value === c)} href="#cat=${encodeURIComponent(c)}">${esc(c)}<small>${ps.length}</small></a></li>`).join('')}
+        ${tags.slice(0, 18).map(([t, ps], i) => `<li${i >= 3 && !(route.view === 'tag' && route.value === t) ? ' class="is-more"' : ''}><a${on(route.view === 'tag' && route.value === t)} href="#tag=${encodeURIComponent(t)}"># ${esc(t)}<small>${ps.length}</small></a></li>`).join('')}
+        ${tags.length > 3 ? '<li><button type="button" id="isle-more" aria-expanded="false">更多标签</button></li>' : ''}
+      </ul>
+    </nav>`;
   };
 
   const renderMainList = (posts, route) => {
@@ -319,45 +319,40 @@
     if (route.view === 'cat') filterPieces.push(`分类「<strong>${esc(route.value)}</strong>」`);
     if (route.view === 'tag') filterPieces.push(`标签「<strong>#${esc(route.value)}</strong>」`);
     if (searchQuery.trim()) filterPieces.push(`搜索「<strong>${esc(searchQuery.trim())}</strong>」`);
-
     const filterBar = filterPieces.length
-      ? `<div class="page-card island-filter-bar">
+      ? `<div class="island-filter-bar">
           <span>正在看：${filterPieces.join(' · ')}（${filtered.length} 篇）</span>
-          <button type="button" class="island-btn island-btn-ghost" id="island-clear-filter">清除筛选</button>
+          <button type="button" class="island-btn" id="island-clear-filter">清除筛选</button>
         </div>`
       : '';
-
     if (!filtered.length) {
-      return `${filterBar}<div class="page-card empty-note"><p>${posts.length ? '没有找到符合条件的私密文章。' : '岛上还空着，往本机 private/posts/ 里放一篇 Markdown 再打包吧。'}</p></div>`;
+      return `${filterBar}<div class="isle-panel isle-note"><p>${posts.length ? '没有找到这样的文章。' : '岛上还空着，往本机 private/posts/ 里放一篇 Markdown 再打包吧。'}</p></div>`;
     }
-
-    const cards = filtered.map((p) => `<article class="post-card">
-      ${p.cover ? `<a class="post-cover" href="#post=${encodeURIComponent(p.slug)}" tabindex="-1" aria-hidden="true"><img src="${esc(p.cover)}" alt="" loading="lazy" decoding="async"></a>` : ''}
-      <div class="post-card-body">
-        ${badges(p)}
-        <h2 class="post-card-title"><a href="#post=${encodeURIComponent(p.slug)}">${esc(p.title)}</a></h2>
-        <p class="post-card-summary">${esc(p.summary)}</p>
-        <div class="post-card-foot">
-          <p class="post-meta">${metaLine(p)}<span class="dot" aria-hidden="true">·</span>${Number(p.words) || 0} 字</p>
-          <a class="read-more" href="#post=${encodeURIComponent(p.slug)}" aria-label="阅读全文：${esc(p.title)}">阅读全文 <span aria-hidden="true">→</span></a>
-        </div>
+    return `${filterBar}<div class="isle-entries">${filtered.map((p) => {
+      const [y, m, d] = String(p.date || '').split('-');
+      return `<article class="isle-entry${p.pin ? ' is-pinned' : ''}">
+      <time class="isle-date" datetime="${esc(p.date)}"><b>${esc(m)}.${esc(d)}</b>${esc(y)}</time>
+      <div class="isle-entry-body">
+        <h2><a href="#post=${encodeURIComponent(p.slug)}">${esc(p.title)}</a></h2>
+        <p class="isle-entry-text">${esc(p.summary)}</p>
+        <p class="isle-entry-foot">${p.pin ? '<span class="isle-pin">置顶</span>' : ''}${p.draft ? '<span>草稿</span>' : ''}<a href="#cat=${encodeURIComponent(p.category)}">${esc(p.category)}</a><span>${Number(p.words) || 0} 字</span></p>
       </div>
-    </article>`).join('\n');
-
-    return filterBar + cards;
+      ${p.cover ? `<img class="isle-entry-cover" src="${esc(p.cover)}" alt="" loading="lazy" decoding="async">` : ''}
+    </article>`;
+    }).join('\n')}</div>`;
   };
 
   const renderArchive = (posts) => {
     const filtered = filterPosts(posts, { view: 'archive', value: '' });
     if (!filtered.length) {
-      return '<div class="page-card empty-note"><p>没有找到符合条件的私密文章。</p></div>';
+      return '<div class="isle-panel isle-note"><p>没有找到这样的文章。</p></div>';
     }
     const years = countBy(filtered.map((p) => ({ ...p, year: String(p.date || '').slice(0, 4) || '未标注' })), 'year')
       .sort((a, b) => b[0].localeCompare(a[0]));
-    return `<div class="page-card">
-      <h1 class="page-title">无人岛归档</h1>
+    return `<div class="isle-panel">
+      <h2 class="page-title">归档</h2>
       <p class="page-sub">一共 ${filtered.length} 篇，写给自己慢慢看。</p>
-      ${years.map(([y, ps]) => `<h2 class="archive-year">${esc(y)}</h2>
+      ${years.map(([y, ps]) => `<h3 class="archive-year">${esc(y)}</h3>
         <ul class="archive-list">${ps.map((p) => `<li><time datetime="${esc(p.date)}">${esc(String(p.date || '').slice(5))}</time><a href="#post=${encodeURIComponent(p.slug)}">${p.draft ? '[草稿] ' : ''}${esc(p.title)}</a></li>`).join('')}</ul>`).join('\n')}
     </div>`;
   };
@@ -365,7 +360,7 @@
   const renderArticle = (posts, slug) => {
     const idx = posts.findIndex((p) => p.slug === slug);
     if (idx < 0) {
-      return `<div class="page-card empty-note">
+      return `<div class="isle-panel isle-note">
         <p>没找到这篇文章，可能已经被带回公开海边或移出了。</p>
         <p><a class="island-back-link" href="#all">← 返回小岛</a></p>
       </div>`;
@@ -381,10 +376,10 @@
         </details>`
       : '';
     const cmd = `node scripts/publish-from-island.mjs ${p.slug}`;
-    return `<article class="page-card post" id="island-article">
+    return `<article class="isle-panel isle-article" id="island-article">
       <a class="island-back-link" href="#all">← 返回小岛</a>
       <header class="post-header">
-        ${badges(p)}
+        ${p.draft ? '<span class="isle-pin">草稿</span>' : ''}
         <h1 class="post-title">${esc(p.title)}</h1>
         <p class="post-meta">${metaLine(p)}</p>
         <p class="post-stats">约 ${Number(p.words) || 0} 字<span class="dot" aria-hidden="true"> · </span>读完大约 ${Math.max(1, Math.round((Number(p.words) || 0) / 400))} 分钟${p.updated ? `<span class="dot" aria-hidden="true"> · </span>更新于 <time datetime="${esc(p.updated)}">${esc(p.updated)}</time>` : ''}</p>
@@ -409,23 +404,94 @@
     </article>`;
   };
 
+  // ---------- 访客簿：点开时才下载页面脚本和加密的访问数据，用锁在岛里的私钥解开 ----------
+  const VISITORS_URL = '/island/visitors.json';
+  let book = null;
+  let bookTimer = 0;
+  const closeVisitors = () => {
+    clearInterval(bookTimer);
+    book?.destroy();
+    book = null;
+  };
+  const loadOnce = (tag, attrs) => new Promise((resolve, reject) => {
+    const old = document.querySelector(`[data-visitor-book="${tag}"]`);
+    if (old) { resolve(); return; }
+    const node = Object.assign(document.createElement(tag), attrs);
+    node.onload = () => { node.dataset.visitorBook = tag; resolve(); };
+    node.onerror = () => { node.remove(); reject(new Error(tag)); };
+    document.head.append(node);
+  });
+  async function openVisitors() {
+    const res = await fetch(VISITORS_URL, { cache: 'no-store' });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(String(res.status));
+    const raw = base64ToBytes((await res.json()).data);
+    const epk = raw.slice(0, 65);
+    const curve = { name: 'ECDH', namedCurve: 'P-256' };
+    const secret = await crypto.subtle.importKey('jwk', vaultData.visitorKey, curve, false, ['deriveBits']);
+    const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: await crypto.subtle.importKey('raw', epk, curve, false, []) }, secret, 256);
+    const base = await crypto.subtle.importKey('raw', shared, 'HKDF', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: epk, info: new TextEncoder().encode('qiyu-visitors') }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(65, 77) }, key, raw.slice(77));
+    return JSON.parse(new TextDecoder().decode(plain));
+  }
+  const renderVisitors = async () => {
+    app.innerHTML = `<div class="island-visitors">
+      <div class="island-visitors-bar">
+        <a class="island-back-link" href="#all">← 返回小岛</a>
+        <button type="button" class="island-btn" id="island-lock-btn">熄灯离岛</button>
+      </div>
+      <div id="visitor-book"><div class="isle-panel isle-note" role="status"><p>正在翻开访客簿…</p></div></div>
+    </div>`;
+    app.querySelector('#island-lock-btn').addEventListener('click', leaveIsland);
+    const host = app.querySelector('#visitor-book');
+    const note = (text) => { const box = document.createElement('div'); box.className = 'isle-panel isle-note'; box.append(Object.assign(document.createElement('p'), { textContent: text })); host.replaceChildren(box); };
+    try {
+      const [data] = await Promise.all([openVisitors(), loadOnce('link', { rel: 'stylesheet', href: shell.dataset.bookCss }), loadOnce('script', { src: shell.dataset.bookJs })]);
+      if (!host.isConnected) return;
+      if (!data) { note('还没有访问数据。网站下次自动更新后就会出现，每 2 小时更新一次。'); return; }
+      book = window.VisitorBook(host, data);
+      bookTimer = setInterval(async () => {
+        if (document.hidden) return;
+        try { const fresh = await openVisitors(); if (fresh && book && host.isConnected) book.update(fresh); } catch { /* 下次再试 */ }
+      }, 10 * 60 * 1000);
+    } catch {
+      if (host.isConnected) note('访客簿没打开，可能是网络不好，刷新一下再试试。');
+    }
+  };
+
   const renderApp = (scrollToTop = false) => {
     if (!vaultData) return;
     disconnectToc();
+    closeVisitors();
     const posts = Array.isArray(vaultData.posts) ? vaultData.posts : [];
     const route = parseRoute();
+    if (route.view === 'visitors' && vaultData.visitorKey) {
+      document.body.classList.add('is-reading');
+      renderVisitors();
+      if (scrollToTop) scrollToShell();
+      return;
+    }
     const activePost = route.view === 'post' ? posts.find((p) => p.slug === route.value) || null : null;
 
-    let mainHtml = '';
-    if (route.view === 'post') mainHtml = renderArticle(posts, route.value);
-    else if (route.view === 'archive') mainHtml = renderArchive(posts);
-    else mainHtml = renderMainList(posts, route);
+    if (route.view === 'post') {
+      const toc = activePost?.toc || [];
+      const side = toc.length >= 2 ? `<nav class="isle-toc toc" aria-label="本文目录">
+          <h2>目录</h2>
+          <ol>${toc.map((t) => `<li class="toc-l${t.level}"><a href="#${esc(t.id)}">${esc(t.text)}</a></li>`).join('')}</ol>
+        </nav>` : '';
+      app.innerHTML = `<div class="isle-reading${side ? ' has-toc' : ''}">${renderArticle(posts, route.value)}${side}</div>`;
+    } else {
+      app.innerHTML = `${renderShore(posts)}${renderDeck(posts, route)}
+        <div class="island-main">${route.view === 'archive' ? renderArchive(posts) : renderMainList(posts, route)}</div>`;
+    }
 
-    app.innerHTML = `<div class="island-grid">
-      <aside class="island-side" aria-label="无人岛导航">${renderSidebar(posts, route, activePost)}</aside>
-      <div class="island-main">${mainHtml}</div>
-    </div>`;
-
+    document.body.classList.toggle('is-reading', route.view === 'post');
+    app.querySelector('#isle-more')?.addEventListener('click', (e) => {
+      const open = app.querySelector('.isle-chips').classList.toggle('is-open');
+      e.target.setAttribute('aria-expanded', String(open));
+      e.target.textContent = open ? '收起' : '更多标签';
+    });
     app.querySelector('#island-lock-btn')?.addEventListener('click', leaveIsland);
     app.querySelector('#island-clear-filter')?.addEventListener('click', () => {
       searchQuery = '';
@@ -458,20 +524,46 @@
     const articleEl = app.querySelector('#island-article');
     if (articleEl) bindArticleEnhancements(articleEl);
 
-    if (scrollToTop) {
-      const top = shell.getBoundingClientRect().top + window.scrollY - 68;
-      if (window.scrollY > top) {
-        window.scrollTo({ top: Math.max(0, top), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-      }
-    }
+    if (scrollToTop) scrollToShell();
+    onScroll();
   };
 
-  const openIsland = (data) => {
+  // 往下滑以后：播放器收成小圆点，右下角出现「回到顶部」
+  const backTop = Object.assign(document.createElement('button'), { type: 'button', className: 'back-top', tabIndex: -1, innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>' });
+  backTop.setAttribute('aria-label', '回到顶部');
+  backTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }));
+  document.body.append(backTop);
+  const onScroll = () => {
+    const down = scrollY > innerHeight * 0.4;
+    document.documentElement.classList.toggle('past-hero', down || document.body.classList.contains('is-reading'));
+    backTop.classList.toggle('is-shown', down);
+    backTop.tabIndex = down ? 0 : -1;
+  };
+  addEventListener('scroll', onScroll, { passive: true });
+
+  // 换一篇文章、回到列表：文章和访客簿从头看，筛选和归档停在那一排按钮
+  const scrollToShell = () => {
+    const deck = parseRoute().view !== 'all' && app.querySelector('.isle-deck');
+    const top = deck ? deck.getBoundingClientRect().top + scrollY - 20 : 0;
+    window.scrollTo({ top, behavior: 'instant' });
+  };
+
+  const openIsland = async (data, quick) => {
     vaultData = data;
     passInput.value = '';
     setMsg('');
+    light(true);
+    if (!quick && !calm()) { // 先让灯塔亮起来，再上岸
+      gate.classList.add('is-opening');
+      await new Promise((done) => { setTimeout(done, 1150); });
+      if (!vaultData) return;
+    }
     gate.hidden = true;
+    gate.classList.remove('is-opening');
     app.hidden = false;
+    app.classList.add('is-landing');
+    setTimeout(() => app.classList.remove('is-landing'), 1600);
+    window.scrollTo(0, 0);
     renderApp(false);
   };
 
@@ -505,20 +597,21 @@
       return;
     }
     openBtn.disabled = true;
-    openBtn.textContent = '正在靠岸…';
+    openBtn.textContent = '正在点灯…';
     setMsg('');
     try {
       const data = await deriveAndDecrypt(vaultEnvelope, pass);
       saveKey(pass, rememberBox.checked);
-      openIsland(data);
+      openIsland(data, false);
     } catch {
-      setMsg('钥匙不对，再试试？', 'error');
+      setMsg('灯闪了一下又灭了，钥匙不对，再试试？', 'error');
+      window.IslandScene?.flicker();
       shakeGate();
       passInput.focus();
       passInput.select();
     } finally {
       openBtn.disabled = false;
-      openBtn.textContent = '登岛看看';
+      openBtn.textContent = '点亮灯塔';
     }
   });
 
@@ -546,10 +639,10 @@
     const saved = getSavedKey();
     if (saved) {
       openBtn.disabled = true;
-      setMsg('正在用本机保存的钥匙靠岸…');
+      setMsg('正在用本机保存的钥匙点灯…');
       try {
         const data = await deriveAndDecrypt(vaultEnvelope, saved);
-        openIsland(data);
+        openIsland(data, true);
         return;
       } catch {
         clearSavedKey();

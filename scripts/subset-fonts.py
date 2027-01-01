@@ -47,6 +47,9 @@ def collect():
     persona = steam[steam.index('function personaTitle'):steam.index('function drawRoundRectPath')]
     dynamic = persona + ''.join(re.findall(r"b612-sec-title'.*?text: ([^\n]+)", steam, re.S))
     chars.update(c for c in dynamic if '\u4e00' <= c <= '\u9fff')
+    # 访客簿的标题也写在 JS 里
+    for _, inner in TAG_RE.findall((SITE / 'visitor-book.js').read_text(encoding='utf-8') + (SITE / 'island.js').read_text(encoding='utf-8')):
+        chars.update(c for c in inner if '\u4e00' <= c <= '\u9fff')
     return ''.join(sorted(c for c in chars if not c.isspace() or c == ' '))
 
 

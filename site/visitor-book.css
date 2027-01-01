@@ -1,0 +1,59 @@
+/* 无人岛里的访客簿（visitor-book.js），点开时才加载。自带星空配色，不跟着白天黄昏夜晚变 */
+.vb {
+  --vb-pad: clamp(16px, 3vw, 34px);
+  --vb-bg: #0b0f27; --vb-panel: rgb(20 27 60 / .72); --vb-line: rgb(255 232 180 / .13);
+  --vb-ink: #f3ede0; --vb-muted: #b0bad2; --vb-gold: #efc56a; --vb-gold-hi: #ffe7ad; --vb-blue: #8fb4ff; --vb-rose: #f2a6c4;
+  color-scheme: dark; position: relative; overflow: hidden; border-radius: 24px; color: var(--vb-ink); font-size: 15px; line-height: 1.6;
+  background: linear-gradient(rgb(11 15 39 / .55), rgb(11 15 39 / .8)), var(--vb-bg) url(/assets/hero/b612-nebula.webp) 50% 0 / cover;
+  box-shadow: 0 24px 60px rgb(20 30 70 / .28);
+}
+.vb .vb-head { position: relative; height: clamp(230px, 30vw, 360px); }
+.vb .vb-head canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.vb .vb-head img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 14%;
+  -webkit-mask-image: linear-gradient(#000 52%, transparent); mask-image: linear-gradient(#000 52%, transparent); }
+.vb .head { position: absolute; left: var(--vb-pad); right: var(--vb-pad); bottom: 22px; }
+.vb .vb-body { padding: 0 var(--vb-pad) var(--vb-pad); }
+.vb .vb-skip { display: inline-flex; align-items: center; gap: 8px; margin-top: 18px; color: var(--vb-muted); font-size: 14px; cursor: pointer; }
+.vb .vb-skip input { width: 17px; height: 17px; margin: 0; accent-color: var(--vb-gold); }
+.vb h1 { font: 400 clamp(38px, 5vw, 62px)/1.1 var(--title); margin: 0; color: var(--vb-gold-hi); text-shadow: 0 2px 22px rgb(8 10 30 / .85), 0 0 2px rgb(8 10 30 / .8); }
+.vb h2 { font: 400 22px/1.2 var(--title); margin: 0; color: var(--vb-gold-hi); }
+.vb .sync { margin: 8px 0 0; color: var(--vb-ink); text-shadow: 0 1px 8px #080a1e, 0 0 3px #080a1e; }
+.vb .sync.bad { color: #ffc0a8; }
+.vb .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.vb .vb-seg { display: inline-flex; padding: 4px; gap: 2px; border: 1px solid var(--vb-line); border-radius: 99px; background: var(--vb-panel); }
+.vb .vb-seg button { font: inherit; color: var(--vb-muted); background: none; border: 0; border-radius: 99px; padding: 5px 16px; cursor: pointer; }
+.vb .vb-seg button:hover { color: var(--vb-ink); }
+.vb .vb-seg button[aria-pressed=true] { background: var(--vb-gold); color: #2a1d05; }
+.vb .vb-seg button:focus-visible { outline: 2px solid var(--vb-gold-hi); outline-offset: 2px; }
+.vb .sample { padding: 5px 14px; border-radius: 99px; background: #ffe2a0; color: #4a3000; font-weight: 600; }
+.vb .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+.vb .card { grid-column: span 12; padding: 20px 22px; border: 1px solid var(--vb-line); border-radius: 18px; background: var(--vb-panel); position: relative; }
+.vb .card > .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 14px; }
+.vb .hint { color: var(--vb-muted); font-size: 13px; }
+.vb .kpi .v { font: 400 46px/1.1 var(--title); color: var(--vb-ink); font-variant-numeric: tabular-nums; }
+.vb .kpi { grid-column: span 6; }
+.vb .kpi .k { color: var(--vb-muted); }
+.vb .kpi .d { font-size: 13px; color: var(--vb-muted); min-height: 21px; }
+.vb .d .up { color: #9fe0b0; } .vb .d .down { color: #ffb9a3; }
+@media (min-width: 620px) { .vb .half { grid-column: span 6; } }
+@media (min-width: 980px) { .vb .kpi { grid-column: span 3; } .vb .third { grid-column: span 4; } .vb .wide { grid-column: span 8; } }
+.vb svg { display: block; width: 100%; overflow: visible; }
+.vb svg text { fill: var(--vb-muted); font-size: 12px; }
+.vb .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; margin-top: 12px; }
+.vb .row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vb .row b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.vb .row b small { font-weight: 400; color: var(--vb-muted); margin-left: 6px; }
+.vb .track { grid-column: 1 / -1; height: 7px; border-radius: 9px; background: rgb(255 255 255 / .07); }
+.vb .track i { display: block; height: 100%; min-width: 7px; border-radius: 9px; background: var(--c); transition: width .5s; }
+.vb .heat { display: grid; grid-template-columns: 34px repeat(24, minmax(0, 1fr)); gap: 3px; font-size: 12px; color: var(--vb-muted); align-items: center; }
+.vb .heat i { aspect-ratio: 1; border-radius: 4px; background: rgb(255 255 255 / .05); }
+.vb .heat .h { text-align: left; white-space: nowrap; overflow: visible; width: 0; }
+.vb .log { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow: auto; scrollbar-color: rgb(255 232 180 / .3) transparent; }
+.vb .log li { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 2px 14px; padding: 10px 4px; border-top: 1px solid var(--vb-line); }
+.vb .log li:first-child { border-top: 0; }
+.vb .log time { color: var(--vb-gold); font-variant-numeric: tabular-nums; }
+.vb .log em { font-style: normal; color: var(--vb-muted); font-size: 13px; grid-column: 2; }
+.vb .empty { color: var(--vb-muted); padding: 18px 0; text-align: center; }
+.vb-tip { color: #f3ede0; position: fixed; z-index: 9; pointer-events: none; padding: 7px 12px; border-radius: 10px; background: #060919; border: 1px solid rgb(255 232 180 / .35); font-size: 13px; white-space: pre; opacity: 0; transition: opacity .12s; left: 0; top: 0; }
+@media (max-width: 620px) { .vb .heat { gap: 2px; } .vb .heat i { border-radius: 2px; } .vb .card { padding: 16px; } }
+@media (prefers-reduced-motion: reduce) { .vb .track i { transition: none; } }

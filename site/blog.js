@@ -416,8 +416,10 @@
   }
 
   // ---------- 访问统计：Cloudflare Web Analytics（不用 cookie，不追踪个人；token 本来就是公开的） ----------
-  // 等页面完全打开、浏览器空闲后才加载，网慢或被拦截都不影响页面。本地预览和自动化测试不计数。
-  if (location.hostname === 'qiyu.dev' && !navigator.webdriver && !/Headless/.test(navigator.userAgent)) {
+  // 等页面完全打开、浏览器空闲后才加载，网慢或被拦截都不影响页面。本地预览、自动化测试、无人岛和勾了「不统计这台设备」的浏览器不计数。
+  let skip = location.pathname.startsWith('/island');
+  try { skip ||= localStorage.getItem('qiyu-skip-count') === '1'; } catch { /* 读不到就照常计数 */ }
+  if (!skip && location.hostname === 'qiyu.dev' && !navigator.webdriver && !/Headless/.test(navigator.userAgent)) {
     const count = () => {
       const s = document.createElement('script');
       s.type = 'module';

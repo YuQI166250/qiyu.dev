@@ -688,56 +688,96 @@ await write('b612/index.html', `<!doctype html>
 </html>
 `);
 
-// 无人岛（加密私密空间：不进 GENERATED、不进导航/搜索/RSS/站点地图；vault.json 由 scripts/build-island.mjs 单独生成）
-await write('island/index.html', page({
-  title: `无人岛 · ${TAB_NAME}`,
-  description: '乘着海边的小船驶离海岸，这里是一座只留给自己的无人岛。',
-  nav: '',
-  side: '',
-  fullWidth: true,
-  bodyClass: 'is-island',
-  extraCss: '/island.css',
-  extraJs: '/island.js',
-  noindex: true,
-  main: `<div class="island-shell" id="island-shell">
-  <section class="page-card island-gate" id="island-gate" aria-labelledby="island-gate-title">
-    <span class="island-lock-icon" aria-hidden="true">
-      <svg viewBox="0 0 48 48">
-        <path d="M24 10v20" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
-        <path d="M24 11l11 15H24Z" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-        <path d="M12 31h24l-3.6 6H15.6Z" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-        <path d="M9 40c3.2-2.1 6.4-2.1 9.6 0 3.2 2.1 6.4 2.1 9.6 0 3.2-2.1 6.4-2.1 9.6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-      </svg>
-    </span>
-    <h1 class="page-title island-gate-title" id="island-gate-title">无人岛</h1>
-    <p class="island-gate-sub">乘着海边的小船来到这里。只有带着钥匙的人，才能登岛看见留给自己的文字。</p>
+// 无人小岛（加密私密空间）：自己的整页模板，不用海边的页头、导航和页脚。
+// 不进 GENERATED、不进导航/搜索/RSS/站点地图；vault.json 由 scripts/build-island.mjs 单独生成
+await write('island/index.html', `<!doctype html>
+<html lang="zh-CN" data-time="night" data-world="isle">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a1434">
+  <meta name="description" content="一座只留给自己的无人小岛。">
+  <meta name="robots" content="noindex, nofollow">
+  <title>QIYU的无人小岛</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="${assetUrl('/styles.css')}">
+  <link rel="stylesheet" href="${assetUrl('/island.css')}">
+  <link rel="preload" href="/assets/fonts/title-font.woff" as="font" type="font/woff" crossorigin>
+  <script src="${assetUrl('/island-scene.js')}" defer></script>
+  <script src="${assetUrl('/island.js')}" defer></script>
+  <script src="${assetUrl('/ambience.js')}" defer></script>
+  <script src="${assetUrl('/blog.js')}" defer></script>
+</head>
+<body class="is-island">
+  <a class="skip-link" href="#main">跳到正文</a>
 
-    <form class="island-form" id="island-form" novalidate>
-      <label class="sr-only" for="island-pass">登岛钥匙</label>
-      <div class="island-pass-wrap">
-        <input id="island-pass" class="island-input" type="password" autocomplete="current-password" placeholder="输入登岛钥匙…" required>
-        <button type="button" class="island-eye" id="island-eye" aria-label="显示或隐藏钥匙" aria-pressed="false">
-          <svg viewBox="0 0 20 20" aria-hidden="true" class="eye-open"><path d="M2.5 10S5.5 4.8 10 4.8 17.5 10 17.5 10 14.5 15.2 10 15.2 2.5 10 2.5 10Z"/><circle cx="10" cy="10" r="2.2"/></svg>
-          <svg viewBox="0 0 20 20" aria-hidden="true" class="eye-off"><path d="M3 3l14 14M8.3 8.3a2.3 2.3 0 0 0 3.4 3.4M6.3 6.3C4.2 7.6 2.5 10 2.5 10s3 5.2 7.5 5.2c1.4 0 2.7-.4 3.8-1M10 4.8c4.5 0 7.5 5.2 7.5 5.2a13.4 13.4 0 0 1-2.1 2.7"/></svg>
+  <div class="isle-scene" aria-hidden="true">
+    <picture>
+      <source media="(max-aspect-ratio: 3/4)" srcset="/assets/hero/island-night-mobile.webp 760w, /assets/hero/island-night-mobile-2x.webp 1254w" sizes="max(100vw, 57vh)">
+      <img src="/assets/hero/island-night-desktop.webp" srcset="/assets/hero/island-night-desktop.webp 1600w, /assets/hero/island-night-desktop-2x.webp 2676w" sizes="max(100vw, 178vh)" alt="" fetchpriority="high">
+    </picture>
+    <canvas></canvas>
+    <span class="isle-lamp"></span>
+    <div class="isle-veil"></div>
+  </div>
+
+  <header class="site-header isle-header">
+    <a href="#all" class="isle-home">无人小岛</a>
+    <a class="isle-row" href="/"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v8.5M10 3.5l5 6.5h-5M4 12.5h12l-1.8 3H5.8ZM2.5 17.6c1.5-1 3-1 4.5 0s3 1 4.5 0 3-1 4.5 0"/></svg>划船回海边</a>
+      <div class="sound-dock">
+        <button class="sound-toggle" type="button" aria-pressed="false" hidden>
+          <span class="sound-play" aria-hidden="true"><svg viewBox="0 0 20 20"><path class="sound-icon-play" d="M7.2 5.4v9.2l7.4-4.6Z"/><path class="sound-icon-pause" d="M6.6 5.4h2.4v9.2H6.6ZM11 5.4h2.4v9.2H11Z"/></svg></span>
+          <span class="sound-track">
+            <span class="sound-label">听听海</span>
+            <span class="sound-now" aria-hidden="true"><span class="sound-now-text"></span></span>
+          </span>
+          <span class="sound-eq" aria-hidden="true"><i></i><i></i><i></i></span>
         </button>
+        <button class="sound-stash" type="button" aria-expanded="true" aria-label="把「听听海」收到边上" title="收到边上" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.4 5.2 7.6 10l4.8 4.8"/></svg><span class="sound-stash-eq" aria-hidden="true"><i></i><i></i><i></i></span></button>
       </div>
-      <label class="island-remember">
-        <input type="checkbox" id="island-remember">
-        <span>在这台设备记住钥匙（仅保存在本机浏览器）</span>
-      </label>
-      <button type="submit" class="island-btn island-btn-primary" id="island-open-btn">登岛看看</button>
-      <p class="island-msg" id="island-msg" role="status" aria-live="polite"></p>
-    </form>
+  </header>
 
-    <div class="island-empty" id="island-empty" hidden>
-      <p>岛上还没有打包好的内容。</p>
-      <p class="island-empty-hint">在本机运行 <code>node scripts/build-island.mjs</code> 加密你的私密文章后再发布即可。</p>
+  <main id="main">
+    <div class="isle-shell" id="island-shell" data-book-js="${assetUrl('/visitor-book.js')}" data-book-css="${assetUrl('/visitor-book.css')}">
+      <section class="island-gate" id="island-gate" aria-labelledby="island-gate-title">
+        <div>
+          <h1 class="isle-title" id="island-gate-title">QIYU的无人小岛</h1>
+          <p class="isle-sub">灯塔还没亮。带着钥匙的人，才能点亮它上岸。</p>
+        </div>
+        <form class="island-form" id="island-form" novalidate>
+          <label class="sr-only" for="island-pass">登岛钥匙</label>
+          <div class="island-pass-wrap">
+            <input id="island-pass" class="island-input" type="password" autocomplete="current-password" placeholder="登岛钥匙" required>
+            <button type="button" class="island-eye" id="island-eye" aria-label="显示或隐藏钥匙" aria-pressed="false">
+              <svg viewBox="0 0 20 20" aria-hidden="true" class="eye-open"><path d="M2.5 10S5.5 4.8 10 4.8 17.5 10 17.5 10 14.5 15.2 10 15.2 2.5 10 2.5 10Z"/><circle cx="10" cy="10" r="2.2"/></svg>
+              <svg viewBox="0 0 20 20" aria-hidden="true" class="eye-off"><path d="M3 3l14 14M8.3 8.3a2.3 2.3 0 0 0 3.4 3.4M6.3 6.3C4.2 7.6 2.5 10 2.5 10s3 5.2 7.5 5.2c1.4 0 2.7-.4 3.8-1M10 4.8c4.5 0 7.5 5.2 7.5 5.2a13.4 13.4 0 0 1-2.1 2.7"/></svg>
+            </button>
+          </div>
+          <button type="submit" class="island-btn island-btn-primary" id="island-open-btn">点亮灯塔</button>
+          <label class="island-remember">
+            <input type="checkbox" id="island-remember">
+            <span>在这台设备记住钥匙（只存在本机浏览器）</span>
+          </label>
+          <p class="island-msg" id="island-msg" role="status" aria-live="polite"></p>
+        </form>
+        <div class="island-empty" id="island-empty" hidden>
+          <p>岛上还没有打包好的内容。</p>
+          <p class="island-empty-hint">在本机运行 <code>node scripts/build-island.mjs</code> 加密私密文章后再发布。</p>
+        </div>
+      </section>
+
+      <div class="island-app" id="island-app" hidden></div>
     </div>
-  </section>
+  </main>
 
-  <div class="island-app" id="island-app" hidden></div>
-</div>`,
-}));
+  <footer class="isle-footer">
+    <img class="decor-boat" src="/assets/decor/sailboat.webp" width="107" height="164" alt="" loading="lazy" decoding="async">
+    <p>© 2026 QIYU的无人小岛 · 这里只有自己</p>
+  </footer>
+</body>
+</html>
+`);
 
 // 404：GitHub Pages 找不到页面时显示
 await write('404.html', page({

@@ -20,6 +20,8 @@ const PRIVATE_DIR = path.join(ROOT, 'private');
 const PRIVATE_POSTS = path.join(PRIVATE_DIR, 'posts');
 const PRIVATE_ASSETS = path.join(PRIVATE_DIR, 'assets');
 const KEY_FILE = path.join(PRIVATE_DIR, '.island-key');
+const VISITOR_KEY = path.join(PRIVATE_DIR, '.visitor-key.json');
+const VISITOR_PUBLIC = path.join(ROOT, 'content', 'visitor-key.json');
 const VAULT_OUT = path.join(SITE, 'island', 'vault.json');
 
 const ITERATIONS = 300000;
@@ -221,6 +223,18 @@ async function deriveKey(pass, salt, iterations = ITERATIONS) {
   );
 }
 
+// 访客簿的一对钥匙：公钥公开，给 sync-visitors.mjs 加密用；私钥只在本机和加密后的 vault.json 里
+async function visitorKey() {
+  if (existsSync(VISITOR_KEY)) return JSON.parse(await readFile(VISITOR_KEY, 'utf8'));
+  if (existsSync(VISITOR_PUBLIC)) throw new Error('找不到 private/.visitor-key.json。它和 content/visitor-key.json 是一对，丢了访客簿就打不开；想换一对新的，先删掉 content/visitor-key.json 再运行。');
+  const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const pick = ({ kty, crv, x, y, d }) => (d ? { kty, crv, x, y, d } : { kty, crv, x, y });
+  const secret = pick(await crypto.subtle.exportKey('jwk', pair.privateKey));
+  await writeFile(VISITOR_KEY, JSON.stringify(secret) + '\n', 'utf8');
+  await writeFile(VISITOR_PUBLIC, JSON.stringify(pick(await crypto.subtle.exportKey('jwk', pair.publicKey))) + '\n', 'utf8');
+  return secret;
+}
+
 async function resolvePassphrase(forceNew) {
   if (!forceNew) {
     const envKey = process.env.ISLAND_KEY?.trim();
@@ -268,6 +282,7 @@ async function main() {
     v: 1,
     updatedAt: formatLocalDate(),
     posts,
+    visitorKey: await visitorKey(),
   });
 
   const salt = crypto.getRandomValues(new Uint8Array(16));
