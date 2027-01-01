@@ -414,4 +414,19 @@
       resetTimer = setTimeout(() => { taps = 0; }, 2600);
     });
   }
+
+  // ---------- 访问统计：Cloudflare Web Analytics（不用 cookie，不追踪个人；token 本来就是公开的） ----------
+  // 等页面完全打开、浏览器空闲后才加载，网慢或被拦截都不影响页面。本地预览和自动化测试不计数。
+  if (location.hostname === 'qiyu.dev' && !navigator.webdriver && !/Headless/.test(navigator.userAgent)) {
+    const count = () => {
+      const s = document.createElement('script');
+      s.type = 'module';
+      s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+      s.dataset.cfBeacon = '{"token": "4837143eb32546bc8cbc4ec47cf38258"}';
+      document.body.append(s);
+    };
+    const later = () => (window.requestIdleCallback ? requestIdleCallback(count, { timeout: 3000 }) : setTimeout(count, 800));
+    if (document.readyState === 'complete') later();
+    else addEventListener('load', later, { once: true });
+  }
 })();
