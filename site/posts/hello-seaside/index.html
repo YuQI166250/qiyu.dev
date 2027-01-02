@@ -22,16 +22,16 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
-  <link rel="stylesheet" href="/styles.css?v=fcc88809">
+  <link rel="stylesheet" href="/styles.css?v=ea1c1746">
   <link rel="preload" href="/assets/fonts/title-font.woff" as="font" type="font/woff" crossorigin>
   <link rel="alternate" type="application/rss+xml" title="QIYU的海边小世界" href="/feed.xml">
-  <script src="/seaside-clock.js?v=b2f73280"></script>
+  <script src="/seaside-clock.js?v=7029e6ae"></script>
   <script src="/ambience.js?v=a179eca5" defer></script>
   <script src="/seaside-time.js?v=703bb828" defer></script>
-  <script src="/season.js?v=c195e02d" defer></script>
-  <script src="/blog.js?v=a31f3f79" defer></script>
+  <script src="/season.js?v=6f220b63" defer></script>
+  <script src="/blog.js?v=0b33b82b" defer></script>
 </head>
-<body class="is-post">
+<body class="is-page is-post">
   <a class="skip-link" href="#main">跳到正文</a>
 
   <header class="site-header shell">
@@ -96,7 +96,7 @@
         </nav>
       </div>
       <!-- /blog:masthead -->
-      <!-- 矮一些的海景横幅：跟首页同一幅画，跟着时间变 -->
+      <!-- 顶上一条海景：跟首页同一幅画，跟着时间变 -->
       <figure class="panorama is-full" aria-hidden="true">
         <picture>
           <source media="(max-width: 640px), (max-aspect-ratio: 3/4)" data-srcset="/assets/hero/hero-seaside-mobile-crop.webp 665w, /assets/hero/hero-seaside-mobile-crop-2x.webp 1056w" sizes="100vw" width="665" height="887">
@@ -118,6 +118,7 @@
     <section class="blog shell">
       <div class="blog-main">
 <article class="page-card post">
+  <a class="post-back" href="/archives/">← 全部文章</a>
   <header class="post-header">
     <h1 class="post-title">你好，海边</h1>
     <p class="post-meta"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12" rx="2"/><path d="M3 8.5h14M7 2.8v3.4M13 2.8v3.4"/></svg><time datetime="2026-10-30">2026-10-30</time><span class="dot" aria-hidden="true">·</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.8 5.6c0-.9.7-1.6 1.6-1.6h3.4l1.6 2h6.2c.9 0 1.6.7 1.6 1.6v7c0 .9-.7 1.6-1.6 1.6H4.4c-.9 0-1.6-.7-1.6-1.6Z"/></svg><a href="/categories/#c-随笔">随笔</a><span class="dot" aria-hidden="true">·</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.2 3.2h6.2l7.4 7.4-6.2 6.2-7.4-7.4Z"/><circle cx="6.8" cy="6.8" r="1.2"/></svg><span class="post-tags"><a href="/tags/#t-网站">网站</a> / <a href="/tags/#t-碎碎念">碎碎念</a></span></p>
@@ -155,10 +156,14 @@
 </section>
       </div>
       <aside class="blog-side" aria-label="侧栏">
-        <!-- blog:profile -->
+<nav class="side-card toc" aria-label="本文目录">
+  <h2 class="side-title"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5.5h9.5M7 10h9.5M7 14.5h9.5"/><circle cx="3.8" cy="5.5" r=".6"/><circle cx="3.8" cy="10" r=".6"/><circle cx="3.8" cy="14.5" r=".6"/></svg>本文目录</h2>
+  <ol><li class="toc-l2"><a href="#这里会有什么">这里会有什么</a></li><li class="toc-l2"><a href="#在海边可以做什么">在海边可以做什么</a></li><li class="toc-l2"><a href="#最后">最后</a></li></ol>
+</nav>
+      </aside>
+      <!-- blog:profile -->
         <div class="side-card profile-card">
-          <!-- 卡片顶上一张随时间变化的横幅插画，下面压着圆形头像 -->
-          <div class="profile-banner" aria-hidden="true"></div>
+          <div class="profile-art" aria-hidden="true"></div>
           <div class="profile-avatar" role="img" aria-label="QIYU 的头像"></div>
           <p class="profile-name">QIYU</p>
           <p class="profile-bio">种一棵树最好的时间是十年前，<br>其次是现在。</p>
@@ -172,11 +177,6 @@
           </p>
         </div>
         <!-- /blog:profile -->
-<nav class="side-card toc" aria-label="本文目录">
-  <h2 class="side-title"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5.5h9.5M7 10h9.5M7 14.5h9.5"/><circle cx="3.8" cy="5.5" r=".6"/><circle cx="3.8" cy="10" r=".6"/><circle cx="3.8" cy="14.5" r=".6"/></svg>本文目录</h2>
-  <ol><li class="toc-l2"><a href="#这里会有什么">这里会有什么</a></li><li class="toc-l2"><a href="#在海边可以做什么">在海边可以做什么</a></li><li class="toc-l2"><a href="#最后">最后</a></li></ol>
-</nav>
-      </aside>
     </section>
   </main>
 

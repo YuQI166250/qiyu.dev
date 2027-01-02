@@ -82,6 +82,7 @@ const assetUrl = (href) => {
 // 结构化数据（JSON-LD）：告诉搜索引擎这是一篇博客文章；把 < 转义掉，标题里有 </script> 也不会断
 const jsonLd = (data) => JSON.stringify(data).replace(/</g, '\\u003c');
 const HOME_LIMIT = 10; // 首页最多列几篇，更早的去归档页看
+const INDEX_MIN = 4; // 满几篇才出现左边的文章索引（篇数太少时索引和正文说的是同一件事）
 // 评论：giscus，评论存在仓库的 GitHub Discussions 里，访客用 GitHub 账号登录后留言。
 // repoId、categoryId 在 https://giscus.app 填入仓库名后获得；两个都填了才显示评论区。
 const GISCUS = {
@@ -151,7 +152,11 @@ const metaLine = (p) => `${ICON.date}<time datetime="${p.date}">${p.date}</time>
   + `<span class="dot" aria-hidden="true">·</span>${ICON.category}<a href="/categories/#${anchor('c', p.category)}">${esc(p.category)}</a>`
   + (p.tags.length ? `<span class="dot" aria-hidden="true">·</span>${ICON.tag}<span class="post-tags">${p.tags.map((t) => `<a href="/tags/#${anchor('t', t)}">${esc(t)}</a>`).join(' / ')}</span>` : '');
 
-const card = (p) => `<article class="post-card">
+const topicLine = (p) => `<a href="/categories/#${anchor('c', p.category)}">${esc(p.category)}</a>`
+  + p.tags.map((t) => `<a href="/tags/#${anchor('t', t)}">#${esc(t)}</a>`).join('');
+
+// 首页最上面的最新一篇：大卡片，有封面就放在最上面
+const feature = (p) => `<article class="post-card">
   ${p.cover ? `<a class="post-cover" href="${p.url}" tabindex="-1" aria-hidden="true">${img(p.cover, '')}</a>` : ''}
   <div class="post-card-body">
     <h2 class="post-card-title"><a href="${p.url}">${esc(p.title)}</a></h2>
@@ -163,35 +168,25 @@ const card = (p) => `<article class="post-card">
   </div>
 </article>`;
 
-// 热门标签：最多 12 个，按文章数分成 1～4 级字号，用得越多字越大
-const hotTags = (tags) => {
-  const top = tags.slice(0, 12), counts = top.map(([, ps]) => ps.length);
-  const min = Math.min(...counts), max = Math.max(...counts);
-  const level = (n) => (max === min ? 1 : 1 + Math.round(((n - min) / (max - min)) * 3));
-  return top.map(([tag, ps]) => `<a href="/tags/#${anchor('t', tag)}" data-weight="${level(ps.length)}" title="${ps.length} 篇">${esc(tag)}</a>`).join('');
-};
+// 首页更早的文章：带一句简介，适合逛
+const entries = (ps) => `<ol class="entries">${ps.map((p) => `
+  <li class="entry">
+    <time class="entry-date" datetime="${p.date}">${p.date.slice(5).replace('-', '.')}<span>${p.date.slice(0, 4)}</span></time>
+    <div class="entry-body">
+      <h3 class="post-card-title"><a href="${p.url}">${esc(p.title)}</a></h3>
+      <p class="entry-summary">${esc(p.summary)}</p>
+      <p class="entry-meta">${topicLine(p)}</p>
+    </div>
+  </li>`).join('')}
+</ol>`;
 
-const sideCards = (posts, { showTools = true } = {}) => {
-  const cats = countBy(posts, 'category'), tags = countBy(posts, 'tags');
-  const toolsCard = showTools && TOOLS.length ? `
-<div class="side-card side-tools">
-  <h2 class="side-title"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m12.9 7.1-1.9 3.9-3.9 1.9 1.9-3.9Z"/></svg>小工具</h2>
-  <ul class="side-recent">${TOOLS.slice(0, 3).map((t) => `<li><a href="${t.url}">${esc(t.title)}</a></li>`).join('')}</ul>
-  <p class="side-tools-more"><a href="/tools/">查看全部 ${TOOLS.length} 个小工具 <span aria-hidden="true">→</span></a></p>
-</div>` : '';
-  return `<div class="side-card side-cats">
-  <h2 class="side-title"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.8 5.6c0-.9.7-1.6 1.6-1.6h3.4l1.6 2h6.2c.9 0 1.6.7 1.6 1.6v7c0 .9-.7 1.6-1.6 1.6H4.4c-.9 0-1.6-.7-1.6-1.6Z"/></svg>分类</h2>
-  <ul class="side-list">${cats.map(([c, ps]) => `<li><a href="/categories/#${anchor('c', c)}">${esc(c)}</a><span>${ps.length}</span></li>`).join('')}</ul>
-</div>
-<div class="side-card side-tags">
-  <h2 class="side-title"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.2 3.2h6.2l7.4 7.4-6.2 6.2-7.4-7.4Z"/><circle cx="6.8" cy="6.8" r="1.2"/></svg>热门标签</h2>
-  <p class="tag-cloud">${hotTags(tags)}</p>
-</div>
-<div class="side-card side-latest">
-  <h2 class="side-title"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.6 1.6"/></svg>最近更新</h2>
-  <ul class="side-recent">${posts.slice(0, 5).map((p) => `<li><a href="${p.url}">${esc(p.title)}</a></li>`).join('')}</ul>
-</div>${toolsCard}`;
-};
+// 归档、分类、标签：一行一篇，适合找。year 为 false 时日期不写年份；months 为 true 时每月第一篇带锚点
+const rows = (ps, { year = true, months = false, note = (p) => p.category } = {}) => `<ol class="rows${year ? ' rows-year' : ''}">${ps.map((p, k) => {
+  const month = p.date.slice(0, 7), first = months && (k === 0 || ps[k - 1].date.slice(0, 7) !== month);
+  return `
+  <li${first ? ` id="m-${month}"` : ''}><time datetime="${p.date}">${(year ? p.date : p.date.slice(5)).replace(/-/g, '.')}</time><h3 class="post-card-title"><a href="${p.url}">${esc(p.title)}</a></h3><span class="row-note">${esc(note(p))}</span></li>`;
+}).join('')}
+</ol>`;
 
 const ICON_TOC = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5.5h9.5M7 10h9.5M7 14.5h9.5"/><circle cx="3.8" cy="5.5" r=".6"/><circle cx="3.8" cy="10" r=".6"/><circle cx="3.8" cy="14.5" r=".6"/></svg>';
 const tocList = (toc) => `<ol>${toc.map((t) => `<li class="toc-l${t.level}"><a href="#${t.id}">${esc(t.text)}</a></li>`).join('')}</ol>`;
@@ -199,6 +194,26 @@ const tocCard = (toc) => toc.length < 2 ? '' : `<nav class="side-card toc" aria-
   <h2 class="side-title">${ICON_TOC}本文目录</h2>
   ${tocList(toc)}
 </nav>`;
+
+// 左边的文章索引：和文章目录同一个位置、同一种样子。items: [链接, 名字, 篇数, 是否子项]
+const indexList = (items) => `<ol>${items.map(([href, name, n, sub]) => `<li${sub ? ' class="toc-l3"' : ''}><a href="${href}">${esc(name)}<span class="index-n">${n}</span></a></li>`).join('')}</ol>`;
+const indexCard = (title, items) => posts.length < INDEX_MIN || items.length < 2 ? '' : `<nav class="side-card toc index" aria-label="${title}">
+  <p class="side-title">${ICON_TOC}${title}</p>
+  ${indexList(items)}
+</nav>`;
+// 首页的索引：分类、常用标签、全部文章
+const homeIndex = () => {
+  const cats = countBy(posts, 'category'), tags = countBy(posts, 'tags').slice(0, 10);
+  return `<nav class="side-card toc index" aria-label="文章索引">
+  <p class="side-title">${ICON.category}分类</p>
+  ${indexList(cats.map(([c, ps]) => [`/categories/#${anchor('c', c)}`, c, ps.length]))}
+  <p class="side-title">${ICON.tag}常用标签</p>
+  <p class="index-tags">${tags.map(([t]) => `<a href="/tags/#${anchor('t', t)}">${esc(t)}</a>`).join('')}</p>
+  <a class="index-all" href="/archives/">全部 ${posts.length} 篇 <span aria-hidden="true">→</span></a>
+</nav>`;
+};
+// 窄屏放不下侧栏：同样的入口收成一排小标签
+const chips = (items, extra = '') => `<p class="tag-cloud page-cloud${extra}">${items.map(([href, name, n]) => `<a href="${href}">${esc(name)}<span>${n}</span></a>`).join('')}</p>`;
 const mobileToc = (toc) => toc.length < 2 ? '' : `<details class="toc-mobile">
     <summary>${ICON_TOC}<span>本文目录</span><svg class="toc-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg></summary>
     ${tocList(toc)}
@@ -218,7 +233,7 @@ function shellFrom(index) {
   const picture = pick(/<picture>[\s\S]*?<\/picture>/, '海景插画').replace(/(src|srcset)="assets\//g, '$1="/assets/').replace(/, assets\//g, ', /assets/')
     .replace(/fetchpriority="high"\s*/, '').replace(/alt="[^"]*"/, 'alt=""');
 
-  return ({ title, description, nav, main, side, bodyClass = '', share, extraCss = '', extraJs = '', fullWidth = false, noindex = false }) => `<!doctype html>
+  return ({ title, description, nav, main, side = '', bodyClass = '', share, extraCss = '', extraJs = '', fullWidth = false, noindex = false }) => `<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
@@ -239,7 +254,7 @@ function shellFrom(index) {
   <script src="${assetUrl('/season.js')}" defer></script>
   <script src="${assetUrl('/blog.js')}" defer></script>${extraJs ? `\n  <script src="${assetUrl(extraJs)}" defer></script>` : ''}
 </head>
-<body class="${bodyClass}">
+<body class="${['is-page', bodyClass].filter(Boolean).join(' ')}">
   <a class="skip-link" href="#main">跳到正文</a>
 
   ${header}
@@ -247,7 +262,7 @@ function shellFrom(index) {
   <main id="main">
     <section class="intro hero is-compact">
       ${markNav(masthead, nav)}
-      <!-- 矮一些的海景横幅：跟首页同一幅画，跟着时间变 -->
+      <!-- 顶上一条海景：跟首页同一幅画，跟着时间变 -->
       <figure class="panorama is-full" aria-hidden="true">
         ${picture}<script>(function (p) { if (window.seaClock) return seaClock.showDay(p); p.querySelectorAll("source, img").forEach(function (e) { if (e.dataset.srcset) e.srcset = e.dataset.srcset; if (e.dataset.src) e.src = e.dataset.src; }); })(document.currentScript.previousElementSibling);</script>
         <noscript>${picture.replace(/data-(src|srcset)=/g, '$1=')}</noscript>
@@ -256,12 +271,12 @@ function shellFrom(index) {
 
     <section class="blog${fullWidth ? ' blog-wide' : ''} shell">
       <div class="blog-main">
-${main}
-      </div>${fullWidth ? '' : `
+${typeof main === 'function' ? main({ profile }) : main}
+      </div>${side ? `
       <aside class="blog-side" aria-label="侧栏">
-        ${profile}
 ${side}
-      </aside>`}
+      </aside>` : ''}${typeof main === 'function' ? '' : `
+      ${profile}`}
     </section>
   </main>
 
@@ -304,16 +319,27 @@ const indexRaw = await readFile(indexFile, 'utf8');
 const crlf = indexRaw.includes('\r\n');
 const index = indexRaw.replace(/\r\n/g, '\n');
 const page = shellFrom(index);
-const side = sideCards(posts);
 for (const dir of GENERATED) await rm(path.join(SITE, dir), { recursive: true, force: true });
 
 // 首页：只替换两个标记之间的内容
+const rest = posts.slice(1, HOME_LIMIT);
+const hasIndex = posts.length >= INDEX_MIN;
 const homeList = posts.length
-  ? posts.slice(0, HOME_LIMIT).map(card).join('\n') + (posts.length > HOME_LIMIT ? `\n<p class="more-posts"><a href="/archives/">更早的文章都在归档里 →</a></p>` : '')
+  ? `<div class="blog-main">
+${feature(posts[0])}${rest.length ? `
+<section class="page-card home-more" aria-labelledby="home-more-title">
+  <h2 class="page-title" id="home-more-title">更早的文章</h2>${hasIndex ? `
+  ${chips(countBy(posts, 'category').map(([c, ps]) => [`/categories/#${anchor('c', c)}`, c, ps.length]), ' index-chips')}` : ''}
+  ${entries(rest)}${posts.length > HOME_LIMIT ? `
+  <p class="more-posts"><a href="/archives/">全部 ${posts.length} 篇文章 →</a></p>` : ''}
+</section>` : ''}
+</div>${hasIndex ? `
+<aside class="blog-side" aria-label="侧栏">
+${homeIndex()}
+</aside>` : ''}`
   : '<div class="page-card empty-note"><p>海边还很安静，第一篇文章正在路上。</p></div>';
 let home = index
   .replace(/<!-- blog:posts -->[\s\S]*?<!-- \/blog:posts -->/, `<!-- blog:posts -->\n${homeList}\n<!-- /blog:posts -->`)
-  .replace(/<!-- blog:side -->[\s\S]*?<!-- \/blog:side -->/, `<!-- blog:side -->\n${side}\n<!-- /blog:side -->`)
   .replace(/<a href="\/"( aria-current="page")?><svg/, '<a href="/" aria-current="page"><svg')
   .replace(/(<(?:link[^>]+href|script[^>]+src)=")([^"?#]+\.(?:css|js))(?:\?v=[0-9a-f]+)?(")/g, (_, pre, file, end) => `${pre}${assetUrl(file)}${end}`);
 await writeFile(indexFile, crlf ? home.replace(/\n/g, '\r\n') : home);
@@ -322,6 +348,7 @@ await writeFile(indexFile, crlf ? home.replace(/\n/g, '\r\n') : home);
 for (const [k, p] of posts.entries()) {
   const newer = posts[k - 1], older = posts[k + 1];
   const main = `<article class="page-card post">
+  <a class="post-back" href="/archives/">← 全部文章</a>
   <header class="post-header">
     <h1 class="post-title">${esc(p.title)}</h1>
     <p class="post-meta">${metaLine(p)}</p>
@@ -347,34 +374,36 @@ ${GISCUS.repoId && GISCUS.categoryId ? `<section class="page-card comments" id="
   <p class="comments-note">用 GitHub 账号登录后就能留言。</p>
   <div class="giscus"></div>
 </section>` : ''}`;
-  await write(`posts/${p.slug}/index.html`, page({ title: `${p.title} · ${TAB_NAME}`, description: p.summary, nav: '', main, side: tocCard(p.toc) || side, bodyClass: 'is-post',
+  await write(`posts/${p.slug}/index.html`, page({ title: `${p.title} · ${TAB_NAME}`, description: p.summary, nav: '', main, side: tocCard(p.toc), bodyClass: 'is-post',
     share: { path: p.url, title: p.title, image: shareImageFor(p.cover), type: 'article', published: p.date, updated: p.updated } }));
 }
 
 // 归档：按年份
 const years = countBy(posts.map((p) => ({ ...p, year: p.date.slice(0, 4) })), 'year').sort((a, b) => b[0].localeCompare(a[0]));
 await write('archives/index.html', page({
-  title: `归档 · ${TAB_NAME}`, description: `${AUTHOR} 的全部文章`, nav: '/archives/', side,
+  title: `归档 · ${TAB_NAME}`, description: `${AUTHOR} 的全部文章`, nav: '/archives/', bodyClass: 'is-list',
   share: { path: '/archives/', title: `归档 · ${SITE_NAME}` },
+  side: indexCard('按时间找', years.flatMap(([y, ps]) => [[`#y-${y}`, `${y} 年`, ps.length],
+    ...countBy(ps.map((p) => ({ month: p.date.slice(0, 7) })), 'month').sort((a, b) => b[0].localeCompare(a[0])).map(([m, ms]) => [`#m-${m}`, `${Number(m.slice(5))} 月`, ms.length, true])])),
   main: `<div class="page-card">
   <h1 class="page-title">归档</h1>
-  <p class="page-sub">一共 ${posts.length} 篇，慢慢写。</p>
-  ${years.map(([y, ps]) => `<h2 class="archive-year">${y}</h2>
-  <ul class="archive-list">${ps.map((p) => `<li><time datetime="${p.date}">${p.date.slice(5)}</time><a href="${p.url}">${esc(p.title)}</a></li>`).join('')}</ul>`).join('\n  ')}
+  <p class="page-sub">一共 ${posts.length} 篇，慢慢写。</p>${hasIndex && years.length > 1 ? `
+  ${chips(years.map(([y, ps]) => [`#y-${y}`, y, ps.length]), ' index-chips')}` : ''}
+  ${years.map(([y, ps]) => `<h2 class="archive-year" id="y-${y}">${y}</h2>
+  ${rows(ps, { year: false, months: true })}`).join('\n  ')}
 </div>`,
 }));
 
 // 分类、标签：一页列出全部，用锚点跳到对应的那一组
 const groupPage = (kind, label, prefix, groups) => page({
-  title: `${label} · ${TAB_NAME}`, description: `${AUTHOR} 的文章${label}`, nav: `/${kind}/`, side,
+  title: `${label} · ${TAB_NAME}`, description: `${AUTHOR} 的文章${label}`, nav: `/${kind}/`, bodyClass: 'is-list',
   share: { path: `/${kind}/`, title: `${label} · ${SITE_NAME}` },
+  side: indexCard(`按${label}找`, groups.map(([g, ps]) => [`#${anchor(prefix, g)}`, g, ps.length])),
   main: `<div class="page-card">
   <h1 class="page-title">${label}</h1>
-  <p class="tag-cloud page-cloud">${groups.map(([g, ps]) => `<a href="#${anchor(prefix, g)}" data-weight="${Math.min(3, ps.length)}">${prefix === 't' ? '#' : ''}${esc(g)}<span>${ps.length}</span></a>`).join('')}</p>
-  ${groups.map(([g, ps]) => `<section class="group" id="${anchor(prefix, g)}">
-    <h2 class="archive-year">${prefix === 't' ? '#' : ''}${esc(g)}</h2>
-    <ul class="archive-list">${ps.map((p) => `<li><time datetime="${p.date}">${p.date}</time><a href="${p.url}">${esc(p.title)}</a></li>`).join('')}</ul>
-  </section>`).join('\n  ')}
+  ${chips(groups.map(([g, ps]) => [`#${anchor(prefix, g)}`, g, ps.length]))}
+  ${groups.map(([g, ps]) => `<h2 class="archive-year" id="${anchor(prefix, g)}">${esc(g)}</h2>
+  ${rows(ps, { note: (p) => (prefix === 't' ? p.category : p.tags.slice(0, 2).join(' / ')) })}`).join('\n  ')}
 </div>`,
 });
 await write('categories/index.html', groupPage('categories', '分类', 'c', countBy(posts, 'category')));
@@ -382,7 +411,7 @@ await write('tags/index.html', groupPage('tags', '标签', 't', countBy(posts, '
 
 // 小工具栏目页 + 模拟考试倒计时页
 await write('tools/index.html', page({
-  title: `小工具 · ${TAB_NAME}`, description: `${AUTHOR} 做的一些纯前端实用小工具`, nav: '/tools/', side: sideCards(posts, { showTools: false }),
+  title: `小工具 · ${TAB_NAME}`, description: `${AUTHOR} 做的一些纯前端实用小工具`, nav: '/tools/', bodyClass: 'is-tools',
   extraCss: '/exam-timer.css',
   share: { path: '/tools/', title: `小工具 · ${SITE_NAME}` },
   main: `<div class="page-card tools-intro">
@@ -393,15 +422,8 @@ await write('tools/index.html', page({
       <a class="tool-item-link" href="${t.url}">
         <span class="tool-item-icon" aria-hidden="true">${t.icon || CLOCK_ICON}</span>
         <span class="tool-item-body">
-          <span class="tool-item-head">
-            <h2 class="tool-item-title">${esc(t.title)}</h2>
-            <span class="tool-badge">${esc(t.badge)}</span>
-          </span>
+          <h2 class="tool-item-title">${esc(t.title)}</h2>
           <span class="tool-item-desc">${esc(t.summary)}</span>
-          <span class="tool-item-foot">
-            <span class="tool-tags">${t.tags.map((tag) => `<i>${esc(tag)}</i>`).join('')}</span>
-            <span class="tool-cta">${esc(t.cta)} <span aria-hidden="true">→</span></span>
-          </span>
         </span>
       </a>
     </article>`).join('\n    ')}
@@ -575,10 +597,11 @@ const about = await readFile(path.join(CONTENT, 'about.md'), 'utf8').catch(() =>
 if (about) {
   const { meta, body } = frontMatter(about);
   await write('about/index.html', page({
-    title: `${meta.title || '关于'} · ${TAB_NAME}`, description: meta.summary || `关于 ${AUTHOR}`, nav: '/about/', side,
+    title: `${meta.title || '关于'} · ${TAB_NAME}`, description: meta.summary || `关于 ${AUTHOR}`, nav: '/about/', bodyClass: 'is-about',
     share: { path: '/about/', title: `${meta.title || '关于'} · ${SITE_NAME}` },
-    main: `<article class="page-card post">
-  <header class="post-header"><h1 class="post-title">${esc(meta.title || '关于')}</h1></header>
+    main: ({ profile }) => `<article class="page-card post">
+  ${profile}
+  <h1 class="sr-only">${esc(meta.title || '关于')}</h1>
   <div class="prose">
 ${markdown(body, { siteDir: SITE }).html}
   </div>
@@ -781,7 +804,7 @@ await write('island/index.html', `<!doctype html>
 
 // 404：GitHub Pages 找不到页面时显示
 await write('404.html', page({
-  title: `这里只有海浪 · ${TAB_NAME}`, description: '页面不存在', nav: '', side, noindex: true,
+  title: `这里只有海浪 · ${TAB_NAME}`, description: '页面不存在', nav: '', bodyClass: 'is-list', noindex: true,
   main: `<div class="page-card empty-note">
   <h1 class="page-title">这里只有海浪</h1>
   <p>你要找的页面可能被浪卷走了。<a href="/">回到海边</a>，或者在上面搜一搜。</p>

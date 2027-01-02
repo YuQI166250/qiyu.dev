@@ -220,3 +220,6 @@ body:has(.island-gate:not([hidden])) .isle-footer { display: none; }
   .is-island .isle-footer .decor-boat, .is-landing *, .island-gate.is-shaking .island-form { animation: none !important; }
   .isle-entry::after, .isle-scene canvas, .isle-lamp, .island-gate.is-opening { transition: none; }
 }
+
+/* 换页过渡只给海边的页面用：这里整页是动画，不拍快照 */
+@view-transition { navigation: none; }

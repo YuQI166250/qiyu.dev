@@ -88,6 +88,9 @@
     },
   };
 
+  // 站内换页时页面会柔和地换过去（styles.css 的 @view-transition）：海景直接就位，不要再从空白淡入一次
+  addEventListener('pagereveal', (e) => { if (e.viewTransition) document.documentElement.classList.add('soft-nav'); });
+
   window.seaClock = { at, untilNext, KEY, mode: manual ? 'manual' : 'auto', initial, showDay, ensureDay, SEASIDE };
 
   // 尽早开始下载首屏那个时间的插画（宽屏横图、窄屏或竖屏用手机竖图）

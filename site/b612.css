@@ -878,3 +878,6 @@ body.is-b612 .back-top {
   from { opacity: 1; transform: translateX(-120%); background: linear-gradient(105deg, transparent 20%, rgb(255 255 255 / .9) 50%, transparent 80%); }
   to { opacity: 1; transform: translateX(120%); background: linear-gradient(105deg, transparent 20%, rgb(255 255 255 / .9) 50%, transparent 80%); }
 }
+
+/* 换页过渡只给海边的页面用：这里整页是动画，不拍快照 */
+@view-transition { navigation: none; }

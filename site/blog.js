@@ -116,22 +116,58 @@
   }
   document.querySelectorAll('.site-search').forEach(bindSearch);
 
-  // ---------- 文章目录：高亮正在读的那一节 ----------
-  const links = [...document.querySelectorAll('.toc a')];
+  // ---------- 文章目录、左边的文章索引：高亮正在看的那一节 ----------
+  const links = [...document.querySelectorAll('.toc a[href^="#"]')];
   const heads = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1)))).filter(Boolean);
   if (heads.length && 'IntersectionObserver' in window) {
     const visible = new Set();
+    let clicked = null; // 点了靠近页尾的一项时，页面滚不到它顶上，先认点的那个；自己一滚动就恢复
+    // 高亮条从上一项滑到这一项；第一次直接就位
+    const slide = (a) => {
+      const box = a.closest('.toc');
+      if (!a.offsetHeight) return;
+      box.style.setProperty('--mark-y', `${a.offsetTop}px`);
+      box.style.setProperty('--mark-h', `${a.offsetHeight}px`);
+      if (!box.classList.contains('has-mark')) { box.classList.add('has-mark'); requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add('can-slide'))); }
+    };
     const pick = () => {
       // 视口里最靠上的标题；都不在视口里时取刚刚滚过去的那个
       let current = heads.find((h) => visible.has(h));
       if (!current) current = [...heads].reverse().find((h) => h.getBoundingClientRect().top < 0) || heads[0];
-      links.forEach((a, i) => a.classList.toggle('is-active', heads[i] === current));
+      if (clicked) current = clicked;
+      links.forEach((a, i) => {
+        const on = heads[i] === current;
+        if (on && !a.classList.contains('is-active')) {
+          const box = a.closest('.toc'); // 索引比窗口还长时，让高亮的那一行留在看得见的地方
+          if (box.scrollHeight > box.clientHeight + 1) box.scrollTop = a.offsetTop - box.clientHeight / 2;
+        }
+        a.classList.toggle('is-active', on);
+        if (on) slide(a);
+      });
     };
+    links.forEach((a, i) => a.addEventListener('click', () => { clicked = heads[i]; pick(); }));
+    for (const type of ['wheel', 'touchmove', 'keydown']) addEventListener(type, () => { clicked = null; }, { passive: true });
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) (e.isIntersecting ? visible.add(e.target) : visible.delete(e.target));
       pick();
     }, { rootMargin: '0px 0px -55% 0px' });
     heads.forEach((h) => io.observe(h));
+  }
+
+  // ---------- 往下滑时，还没露面的卡片轻轻浮上来（只浮一次；已经在屏幕里的不动） ----------
+  if (document.body.matches('.is-home, .is-page') && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const waiting = [...document.querySelectorAll('.post-card, .home-more .entry, .tool-item, .profile-card')]
+      .filter((el) => el.getBoundingClientRect().top > innerHeight * 0.96);
+    waiting.forEach((el) => el.classList.add('will-rise'));
+    const io = new IntersectionObserver((entries) => {
+      entries.filter((e) => e.isIntersecting || e.boundingClientRect.top < 0).forEach((e, i) => {
+        io.unobserve(e.target);
+        e.target.style.setProperty('--rise-delay', `${Math.min(i, 5) * 70}ms`);
+        e.target.classList.add('is-rising');
+        setTimeout(() => { e.target.classList.remove('will-rise', 'is-rising'); e.target.style.removeProperty('--rise-delay'); }, 1300);
+      });
+    }, { rootMargin: '0px 0px -5% 0px' });
+    waiting.forEach((el) => io.observe(el));
   }
 
   // ---------- 复制：代码块右上角、文末的本文链接 ----------

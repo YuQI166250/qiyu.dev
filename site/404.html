@@ -10,16 +10,16 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
-  <link rel="stylesheet" href="/styles.css?v=fcc88809">
+  <link rel="stylesheet" href="/styles.css?v=ea1c1746">
   <link rel="preload" href="/assets/fonts/title-font.woff" as="font" type="font/woff" crossorigin>
   <link rel="alternate" type="application/rss+xml" title="QIYU的海边小世界" href="/feed.xml">
-  <script src="/seaside-clock.js?v=b2f73280"></script>
+  <script src="/seaside-clock.js?v=7029e6ae"></script>
   <script src="/ambience.js?v=a179eca5" defer></script>
   <script src="/seaside-time.js?v=703bb828" defer></script>
-  <script src="/season.js?v=c195e02d" defer></script>
-  <script src="/blog.js?v=a31f3f79" defer></script>
+  <script src="/season.js?v=6f220b63" defer></script>
+  <script src="/blog.js?v=0b33b82b" defer></script>
 </head>
-<body class="">
+<body class="is-page is-list">
   <a class="skip-link" href="#main">跳到正文</a>
 
   <header class="site-header shell">
@@ -84,7 +84,7 @@
         </nav>
       </div>
       <!-- /blog:masthead -->
-      <!-- 矮一些的海景横幅：跟首页同一幅画，跟着时间变 -->
+      <!-- 顶上一条海景：跟首页同一幅画，跟着时间变 -->
       <figure class="panorama is-full" aria-hidden="true">
         <picture>
           <source media="(max-width: 640px), (max-aspect-ratio: 3/4)" data-srcset="/assets/hero/hero-seaside-mobile-crop.webp 665w, /assets/hero/hero-seaside-mobile-crop-2x.webp 1056w" sizes="100vw" width="665" height="887">
@@ -110,11 +110,9 @@
   <p>你要找的页面可能被浪卷走了。<a href="/">回到海边</a>，或者在上面搜一搜。</p>
 </div>
       </div>
-      <aside class="blog-side" aria-label="侧栏">
-        <!-- blog:profile -->
+      <!-- blog:profile -->
         <div class="side-card profile-card">
-          <!-- 卡片顶上一张随时间变化的横幅插画，下面压着圆形头像 -->
-          <div class="profile-banner" aria-hidden="true"></div>
+          <div class="profile-art" aria-hidden="true"></div>
           <div class="profile-avatar" role="img" aria-label="QIYU 的头像"></div>
           <p class="profile-name">QIYU</p>
           <p class="profile-bio">种一棵树最好的时间是十年前，<br>其次是现在。</p>
@@ -128,24 +126,6 @@
           </p>
         </div>
         <!-- /blog:profile -->
-<div class="side-card side-cats">
-  <h2 class="side-title"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.8 5.6c0-.9.7-1.6 1.6-1.6h3.4l1.6 2h6.2c.9 0 1.6.7 1.6 1.6v7c0 .9-.7 1.6-1.6 1.6H4.4c-.9 0-1.6-.7-1.6-1.6Z"/></svg>分类</h2>
-  <ul class="side-list"><li><a href="/categories/#c-随笔">随笔</a><span>1</span></li></ul>
-</div>
-<div class="side-card side-tags">
-  <h2 class="side-title"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.2 3.2h6.2l7.4 7.4-6.2 6.2-7.4-7.4Z"/><circle cx="6.8" cy="6.8" r="1.2"/></svg>热门标签</h2>
-  <p class="tag-cloud"><a href="/tags/#t-碎碎念" data-weight="1" title="1 篇">碎碎念</a><a href="/tags/#t-网站" data-weight="1" title="1 篇">网站</a></p>
-</div>
-<div class="side-card side-latest">
-  <h2 class="side-title"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.6 1.6"/></svg>最近更新</h2>
-  <ul class="side-recent"><li><a href="/posts/hello-seaside/">你好，海边</a></li></ul>
-</div>
-<div class="side-card side-tools">
-  <h2 class="side-title"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m12.9 7.1-1.9 3.9-3.9 1.9 1.9-3.9Z"/></svg>小工具</h2>
-  <ul class="side-recent"><li><a href="/tools/exam-timer/">模拟考试倒计时</a></li><li><a href="/tools/focus-timer/">番茄专注钟</a></li><li><a href="/tools/word-count/">字数统计</a></li></ul>
-  <p class="side-tools-more"><a href="/tools/">查看全部 7 个小工具 <span aria-hidden="true">→</span></a></p>
-</div>
-      </aside>
     </section>
   </main>
 
